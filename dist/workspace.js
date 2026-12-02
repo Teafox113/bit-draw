@@ -1,7 +1,8 @@
+import {COMMAND_NAMES} from './command-contracts.js';
 import {compactGrid} from './subject-mask.js';
 import {Engine, composite, activePixels, analyzeSource, toHex} from './core.js';
 import {labelState,labelSummary} from './semantic-regions.js';
-export const COMMANDS=['image.autoFocus','detail.protect','image.finish','image.cutout','image.pipeline','region.autolabel','region.mask','image.pixelize','region.label','region.label.update','region.label.delete','region.rules.apply','project.rename','grid.set','rebuild','palette.reduce','palette.map','palette.analyze','palette.mix','color.replace','region.paint','region.paintVerified','outline.auto','paint.stroke','paint.rect','paint.line','erase.stroke','fill','undo','redo','layer.add','layer.duplicate','layer.select','layer.update','layer.move','layer.delete','layer.mergeDown','swatch.save','swatch.replace','swatch.select','swatch.delete','adjust','outline','selection.clear'];
+export const COMMANDS=COMMAND_NAMES;
 export function changeSummary(before,after,w,h) {
   if(before.width!==w||before.height!==h)return {resized:true,pixels:w*h,bounds:{x:0,y:0,width:w,height:h}};
   let count=0,x0=w,y0=h,x1=-1,y1=-1;
@@ -38,10 +39,13 @@ export class Workspace {
       if(commands.some(c=>c.removeBackground))summary.subject=compactGrid(e.project.grid).output?.matte;
       if(commands.some(c=>c.op==='image.finish'||c.finish))summary.finish=e.project.metadata?.extensions?.lastFinish;
       if(commands.some(c=>c.op==='image.autoFocus'||c.autoProtect||c.finish?.autoProtect))summary.focus=e.project.metadata?.extensions?.autoFocus;
+      if(commands.some(c=>c.op==='mask.refine'))summary.mask=e.project.metadata?.extensions?.lastMaskRefine;
+      if(commands.some(c=>c.op==='image.cleanIslands'))summary.islands=e.project.metadata?.extensions?.lastIslandCleanup;
+      if(commands.some(c=>c.op==='outline.sticker'))summary.sticker=e.project.metadata?.extensions?.lastSticker;
       if(dryRun){e.restore(snapshot);e.history=history;e.future=future;return summary;}
       if(commands.length>1){e.history=[...history,snapshot].slice(-32);e.future=[];while(e.history.length>1&&e.history.reduce((n,s)=>n+s.width*s.height*4*s.layers.length,0)>8_388_608)e.history.shift();}
       this.touch(id);return summary;
     }catch(error){e.restore(snapshot);e.history=history;e.future=future;throw error;}
   }
 }
-export const capabilities=()=>({version:'0.11.0',protocol:1,actions:['document.focusPreview','document.focus','document.segmentPlan','document.labelAtlas','rule.list','rule.get','rule.save','rule.run','rule.delete','document.labels','document.labelPreview','document.rules.capture','document.pixelPlan','document.sourcePreview','backup.list','backup.flush','backup.restore','backup.delete','recipe.list','recipe.get','recipe.save','recipe.run','recipe.delete','document.regions','document.regionPreview','capabilities','documents.list','document.inspect','document.readRegion','document.palette','document.apply','document.create','document.import','document.activate','document.view','document.open','document.save','document.export','document.markSaved'],commands:COMMANDS,limits:{documents:8,layers:16,width:1024,height:1024,readRegionPixels:4096,batch:1000,namedRegions:128,ruleCategories:32,categoryColors:64,polygonVertices:64},apply:{required:['documentId','expectedRevision','commands'],optional:['dryRun']},transport:'authenticated loopback HTTP / live browser bridge / file CLI'});
+export const capabilities=()=>({version:'0.11.0',protocol:1,actions:['command.schema','document.maskPreview','document.focusPreview','document.focus','document.segmentPlan','document.labelAtlas','rule.list','rule.get','rule.save','rule.run','rule.delete','document.labels','document.labelPreview','document.rules.capture','document.pixelPlan','document.sourcePreview','backup.list','backup.flush','backup.restore','backup.delete','recipe.list','recipe.get','recipe.save','recipe.run','recipe.delete','document.regions','document.regionPreview','capabilities','documents.list','document.inspect','document.readRegion','document.palette','document.apply','document.create','document.import','document.activate','document.view','document.open','document.save','document.export','document.markSaved'],commands:COMMANDS,limits:{documents:8,layers:16,width:1024,height:1024,readRegionPixels:4096,batch:1000,namedRegions:128,ruleCategories:32,categoryColors:64,polygonVertices:64},apply:{required:['documentId','expectedRevision','commands'],optional:['dryRun']},transport:'authenticated loopback HTTP / live browser bridge / file CLI'});

@@ -15,3 +15,10 @@ Thumbs.db
 scripts/*-v9.mjs
 scripts/*-v10.mjs
 scripts/*-v11.mjs
+qa/sampling-review/
+qa/e-review/
+qa/island-review/
+qa/mask-review/
+
+qa/mask-auto-review/
+qa/fixtures-mask2/*.png

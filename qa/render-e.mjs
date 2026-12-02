@@ -1,0 +1,5 @@
+import {readFile,writeFile} from 'node:fs/promises';
+const data=JSON.parse(await readFile('qa/e-review/data.json','utf8'));
+let template=await readFile('qa/sampling-review-template.html','utf8');template=template.replace('/* DATA */',JSON.stringify(data)).replaceAll('取樣比較 · 由你選成品','E 取樣進階與雙層貼紙').replace("storeKey='bitdraw-sampling-review-1'","storeKey='bitdraw-e-review-1'").replace('每組固定相同裁切、去背遮罩、尺寸和色數上限；關閉描邊、雜點清理與二次細節還原，避免混在一起比較。D／E／F 的差別只有細節強度。平均與其他模式的色盤會各自計算。','你選的 E（自然 35）作為基準；本輪每組固定相同取樣、裁切、去背、主體色數和 4 px 留白。G 只改色群校正；H 加輕清理；S1／S2／S3 分別在 G 上加不同雙層輪廓。輪廓最多額外增加 2 色。').replace('自然模式從面積平均開始，只小幅調整亮度，不再逐格挑選亮點或黑線。0 代表不增強對比。它是待評估方案，不代表一定比較好。','雙層輪廓保存在獨立圖層，可隱藏，不會改掉主體像素或填滿封閉透明孔洞。本輪統一留白 4 px，主體會比上一輪留白 2 px 稍小；請在這一頁內比較。G 的色差較低不等於所有五官都更好看，仍由你評選。').replace('例如：E 的嘴巴較自然，但左眼仍太碎；48 色比 24 色更好。','例如：G 的膚色較自然；喜歡 S2 的白邊，32 px 時 S1 較好。').replace("version:1,reviews","version:2,reviews").replaceAll('bitdraw-sampling-review.json','bitdraw-e-review.json');
+template=template.replace('<title>BIT DRAW · 取樣比較</title>','<title>BIT DRAW · E 與雙層貼紙比較</title>').replace('色數上限<select','主體色數上限<select').replace(' 色上限',' 主體色上限');
+await writeFile('dist/e-review.html',template);

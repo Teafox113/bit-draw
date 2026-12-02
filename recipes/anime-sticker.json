@@ -1,0 +1,116 @@
+{
+  "format": "bitdraw-recipe",
+  "version": 1,
+  "name": "E 自然取樣雙層貼紙",
+  "description": "E 自然 35＋色群校正＋獨立雙層輪廓；padding 預設 4，需不小於內外圈總寬。",
+  "parameters": {
+    "width": {
+      "type": "integer",
+      "min": 12,
+      "max": 1024,
+      "default": 96
+    },
+    "height": {
+      "type": "integer",
+      "min": 12,
+      "max": 1024,
+      "default": 74
+    },
+    "colors": {
+      "type": "integer",
+      "min": 2,
+      "max": 64,
+      "default": 24
+    },
+    "framing": {
+      "type": "string",
+      "default": "face"
+    },
+    "threshold": {
+      "type": "number",
+      "min": 0.1,
+      "max": 0.9,
+      "default": 0.5
+    },
+    "featureMode": {
+      "type": "string",
+      "default": "natural"
+    },
+    "strength": {
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 35
+    },
+    "paletteMethod": {
+      "type": "string",
+      "default": "refined"
+    },
+    "padding": {
+      "type": "integer",
+      "min": 2,
+      "max": 32,
+      "default": 4
+    },
+    "innerWidth": {
+      "type": "integer",
+      "min": 1,
+      "max": 4,
+      "default": 1
+    },
+    "outerWidth": {
+      "type": "integer",
+      "min": 1,
+      "max": 4,
+      "default": 2
+    }
+  },
+  "commands": [
+    {
+      "op": "image.pixelize",
+      "width": {
+        "$param": "width"
+      },
+      "height": {
+        "$param": "height"
+      },
+      "padding": {
+        "$param": "padding"
+      },
+      "colors": {
+        "$param": "colors"
+      },
+      "kind": "illustration",
+      "preset": "illustration",
+      "framing": {
+        "$param": "framing"
+      },
+      "removeBackground": "anime",
+      "subjectThreshold": {
+        "$param": "threshold"
+      },
+      "preserveFeatures": true,
+      "featureMode": {
+        "$param": "featureMode"
+      },
+      "featureStrength": {
+        "$param": "strength"
+      },
+      "paletteMethod": {
+        "$param": "paletteMethod"
+      }
+    },
+    {
+      "op": "outline.sticker",
+      "innerWidth": {
+        "$param": "innerWidth"
+      },
+      "outerWidth": {
+        "$param": "outerWidth"
+      },
+      "color": "#252333",
+      "lightColor": "#ffffff",
+      "exteriorOnly": true
+    }
+  ]
+}

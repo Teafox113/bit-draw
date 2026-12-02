@@ -1,3 +1,4 @@
+import {commandSchema} from './command-contracts.js';
 import { Engine, makeProject, activePixels, composite, validateGrid, toHex, parseColor, MAX_SOURCE_PIXELS } from './core.js';
 import {samplingLayout} from './sampling.js';
 import {TaskClient,commitTask} from './task-client.js';
@@ -425,6 +426,18 @@ async function agentRequest(request){
   if($('closeDocumentDialog').open||$('renameDocumentDialog').open)throw Error('使用者正在處理文件對話框，請稍後重試');
   captureDocument();
   if(request.action==='capabilities')return capabilities();
+  if(request.action==='command.schema')return {ok:true,schema:commandSchema(request.op,request.version??1)};
+  if(request.action==='document.maskPreview'){
+    if(typeof request.documentId!=='string'||!Number.isInteger(request.expectedRevision)||request.command?.op!=='mask.refine')throw Error('需明確指定文件、版本與 mask.refine 指令');
+    const d=documents.get(request.documentId),revision=d.revision,p=d.engine.project;
+    if(revision!==request.expectedRevision)throw Error('版本衝突，請重新 inspect');
+    const job=await tasks.run('apply',p,{documentId:d.id,revision,commands:[request.command]});
+    const summary=commitTask(documents,d.id,revision,job.result.project,job.result.summary,true),r=request.command.region;
+    const before=composite(p),after=composite(job.result.project),scale=Math.max(1,Math.min(4,Math.floor(384/Math.max(r.width,r.height)))),out=document.createElement('canvas');
+    out.width=r.width*2*scale;out.height=r.height*scale;const ctx=out.getContext('2d');
+    for(const [k,px]of [before,after].entries())for(let y=0;y<r.height;y++)for(let x=0;x<r.width;x++){const i=((r.y+y)*p.width+r.x+x)*4;ctx.fillStyle=(x+y)%2?'#333d38':'#414b46';ctx.fillRect((k*r.width+x)*scale,y*scale,scale,scale);if(px[i+3]){ctx.fillStyle='rgba('+px.slice(i,i+3).join(',')+','+px[i+3]/255+')';ctx.fillRect((k*r.width+x)*scale,y*scale,scale,scale);}}
+    return {...summary,width:out.width,height:out.height,preview:{space:'output',region:r,scale,panels:['before','after']},png:out.toDataURL('image/png').split(',')[1]};
+  }
   if(request.action==='documents.list')return {ok:true,activeId:documents.activeId,documents:documents.list()};
   if(request.action==='document.pixelPlan'&&(request.framing||request.removeBackground||['model','quality','anime'].includes(request.subjectMode))){const d=documents.get(request.documentId),revision=d.revision,job=await tasks.run('plan',d.engine.project,{options:request});if(d.revision!==revision)throw Error('規劃期間文件已變動');return {ok:true,id:d.id,revision,...job.result};}
   if(automation){const result=await automation.handle(request);if(result!==undefined)return result;}
@@ -453,7 +466,7 @@ async function agentRequest(request){
     if(request.dryRun!==undefined&&typeof request.dryRun!=='boolean')throw Error('dryRun 必須為布林值');
     if(pending)throw Error('此文件有尚未套用的格線欄位，請先在介面重建或儲存');
     if(request.expectedRevision!==d.revision)throw Error('版本衝突，請重新 inspect');
-    const heavy=Array.isArray(request.commands)&&request.commands.some(c=>['image.pixelize','image.pipeline','image.finish','image.autoFocus','image.cutout','rebuild'].includes(c?.op))&&!request.commands.some(c=>['undo','redo'].includes(c?.op));let result;
+    const heavy=Array.isArray(request.commands)&&request.commands.some(c=>['mask.refine','image.cleanIslands','outline.sticker','image.pixelize','image.pipeline','image.finish','image.autoFocus','image.cutout','rebuild'].includes(c?.op))&&!request.commands.some(c=>['undo','redo'].includes(c?.op));let result;
     if(heavy){message('背景運算中，可繼續檢視；文件變動將捨棄過期結果。');const revision=d.revision,job=await tasks.run('apply',p,{documentId:d.id,revision,commands:request.commands});captureDocument();if(d.id===documents.activeId&&(stroke||selectStart)||d.view.gridValues&&gridKeys.some(k=>String(d.engine.project.grid[k])!==String(d.view.gridValues[k])))throw Error('背景運算期間筆畫或格線正在變動，結果已捨棄');result=commitTask(documents,d.id,revision,job.result.project,job.result.summary,request.dryRun===true);result.workerMs=job.workerMs;}else result=documents.apply(d.id,request.commands,{expectedRevision:request.expectedRevision,dryRun:request.dryRun===true});
     if(!request.dryRun){d.view.selection=null;delete d.view.gridValues;if(d.id===documents.activeId){dirty=d.dirty;selection=null;studio?.invalidate();selectedSwatch=-1;syncGrid();renderAll();}else renderTabs();message(`代理已修改 ${d.engine.project.name} · r${d.revision} · ${result.changes.pixels} 個合成像素`);}
     return result;
@@ -487,5 +500,5 @@ window.bitdraw = Object.freeze({
 });
 replaceProject(demoProject(), '已載入紋理示例。可匯入圖片或建立空白畫布。'); selectTool('paint'); setColor('#c7e68c');
 studio = initStudio({project:()=>engine.project,book:activeBook,color:()=>$('paintColor').value,selection:()=>selection,setColor,execute,render:renderResult,message});
-automation=initAutomation({workspace:documents,capture:captureDocument,busy:()=>!!(stroke||selectStart||fileBusy),request:agentRequest,message,restore:(project,view)=>{captureDocument();const d=documents.add(project,{dirty:true});d.view=structuredClone(view??{});activateDocument(d.id);return d.id;}});
+automation=initAutomation({getCanvasSelection:()=>selection,workspace:documents,capture:captureDocument,busy:()=>!!(stroke||selectStart||fileBusy),request:agentRequest,message,restore:(project,view)=>{captureDocument();const d=documents.add(project,{dirty:true});d.view=structuredClone(view??{});activateDocument(d.id);return d.id;}});
 connectAgent(agentRequest,(label,id)=>{$('agentStatus').textContent='指令連線：'+label;$('agentStatus').title=id?`Session ${id} · 本機代理可透過 agent.mjs 操作`:'請啟動 server.mjs';});

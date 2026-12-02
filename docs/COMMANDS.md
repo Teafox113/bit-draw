@@ -29,9 +29,9 @@ node agent.mjs SESSION source DOC source-preview.png
     "op":"image.pixelize", "width":96, "height":74, "padding":2,
     "kind":"illustration", "preset":"illustration", "framing":"face",
     "removeBackground":"anime", "subjectThreshold":0.5, "colors":24,
-    "preserveFeatures":true, "featureMode":"crisp",
+    "preserveFeatures":true, "featureMode":"balanced",
     "finish":{"autoProtect":true,"kind":"illustration","restoreDetails":true,
-      "detailMode":"crisp","despeckle":{"maxArea":2}}
+      "detailMode":"balanced","despeckle":{"maxArea":2}}
   }]
 }
 ```
@@ -45,12 +45,48 @@ node agent.mjs SESSION apply request.json
 - `width/height` 是原生尺寸，1–1024；`contain` 保留比例、`cover` 裁切填滿、`stretch` 拉伸。匯出倍率不改原生尺寸。
 - `framing`：`full`、`face`、`subject`；也可用來源座標 `crop:{x,y,width,height}`，與 framing 擇一。沒找到臉時會報錯，改用全圖或明確裁切。
 - `removeBackground`：`false`、`fast`、`model`、`quality`、`anime`。後三者需本機模型。已有透明輪廓時直接使用 alpha。
-- 動漫用 `kind/preset:illustration`、`anime`、`featureMode:crisp`；照片可用 `kind/preset:photo`、`quality`、`balanced`。清晰模式只重取樣已有亮暗細節，不補畫未辨識的眼睛。
-- `image.finish.detailMode` 支援 balanced、crisp、strong。`autoProtect` 與手動 `protect` 擇一；保護矩形使用輸出座標。
+- 動漫用 `kind/preset:illustration`、`anime`；照片可用 `kind/preset:photo`、`quality`。原有 balanced 和 crisp 保留；crisp 可能過度強化亮暗小色群，請先比較。
+- 試用 `featureMode:natural`、`featureStrength:35`（0–100，預設 35）。0 是五官區域平均取樣；提高強度只加入有限亮度修正，縮色不另提高五官權重。回覆包含 mode、strength、paletteWeight，不必讀像素陣列。
+- `image.finish.detailMode` 支援 balanced、crisp、strong、natural；自然模式可帶 `detailStrength:0–100`。`autoProtect` 與手動 `protect` 擇一；保護矩形使用輸出座標。
 
 去背及五官仍需看圖核對。多人物、遮擋、透明特效、很小的側臉都可能失敗。逾時或版本衝突後先 inspect，不自動重送。
 
 ## 重複使用流程
+
+### E 基準、色群校正與雙層貼紙
+
+描邊前可加 `{"op":"image.cleanIslands","maxArea":4,"keepDistance":1}`。這會刪除目前圖層上，被透明背景隔開、面積不超過門檻且遠離主要部件的小碎片，不重新配色。
+
+`maxArea` 為 1–64，`keepDistance` 為 0–16，計算八向距離中的空白格數。斜角相連仍屬同一部件；所有面積並列最大的部件、超過面積門檻的部件，以及碰到任何五官保護區的部件都保留。小碎片不能互相充當距離基準，避免沿碎點串一路誤留。預設沿用 detail.protect；可傳輸出座標的 `protect` 矩形陣列覆寫，`protect:[]` 明確取消保護。沒有 region 參數。
+
+`dryRun` 回覆 `islands`：removedPixels、removedComponents、components、keptNearby、protectedComponents、bounds、layerId 與使用的參數。0 表示沒有候選，不是失敗。套用會令目前圖層的既有分類遮罩標示失效；來源原圖不變，可復原。最近一次貼紙圖層仍存在時會拒絕清理，請先刪除舊輪廓，再清理並重新產生；其他手動建立或複製的輪廓也須自行處理。
+
+`recipes/anime-clean-sticker.json` 使用 E 自然 35＋median、清理 4／1、雙層輪廓。保存後可只帶 recipeId、expectedUpdated、documentId、expectedRevision 與 values；例如 `{"width":180,"height":180,"maxArea":16,"keepDistance":0}`。先 dryRun 再套用，三個步驟整批一次復原。這是幾何清理，不移除大型或與主體相連的背景；飾品仍可能誤刪。
+
+介面與動漫流程採自然 35；為避免改變舊流程結果，原始指令省略 featureMode 時仍為 balanced。重現 E 請明確帶：
+
+```json
+{"op":"image.pixelize","width":96,"height":74,"padding":4,"colors":24,
+ "preset":"illustration","kind":"illustration","framing":"face",
+ "removeBackground":"anime","preserveFeatures":true,
+ "featureMode":"natural","featureStrength":35,"paletteMethod":"median"}
+```
+
+`paletteMethod:"refined"` 為 G 試用方案：從 median-cut 色盤開始做最多三輪加權色群校正，再將每格對應到最近色。限制主體色數、不改透明遮罩，額外運算在既有 Worker 執行。它降低的是加權 RGB 平方誤差，不保證每張圖的五官更好看。已完成的圖層也可用 `{"op":"palette.reduce","count":24,"method":"refined"}` 縮色；若圖層已不超過色數上限，這個命令不會重新取樣或改色。
+
+像素化後可在同一批命令接上：
+
+```json
+{"op":"outline.sticker","innerWidth":1,"outerWidth":2,
+ "color":"#252333","lightColor":"#ffffff","geometry":"diamond",
+ "exteriorOnly":true,"allowClipping":false}
+```
+
+內外圈各為 1–4 px，`geometry` 可選 diamond（四向）或 square（八向）。使用目前圖層的非透明範圍，無 region 參數；在其下方新增輪廓圖層，作用中圖層仍是原主體。預設 `exteriorOnly:true` 只處理與畫布邊緣四向連通的透明區域，留下封閉孔洞。輪廓最多另外增加兩色，不計入 pixelize 的主體色數上限。
+
+透明留白須至少為內外圈寬度總和；不足時整批拒絕、不修改文件。只有明確允許截斷時才帶 `allowClipping:true`。回覆的 `sticker` 摘要提供 `layerId`、`sourceLayerId`、`outlined`、`innerWidth`、`outerWidth`、`exteriorOnly`、`clipped`。例如 `layer.update id:回傳的layerId patch:{visible:false}` 可比對主體，無需讀整張像素。
+
+輪廓是靜態圖層。修改主體後需重新產生，重複執行會新增圖層；重新跑不同尺寸的像素化前應移除舊輪廓。`recipes/anime-sticker.json` 將兩個步驟保存為一次復原的流程，預設 G 縮色＋內 1／外 2 px、留白 4 px；可只傳 values 覆寫色數、尺寸、padding、內外圈寬度或 paletteMethod。UI 在「像素重建 → 雙層貼紙輪廓 · 獨立圖層」提供同一命令的預演與套用。
 
 ```sh
 node agent.mjs SESSION recipe-save recipes/anime-icon.json
@@ -116,3 +152,59 @@ node cli.mjs input.bitdraw.json examples/layers-commands.json output.bitdraw.jso
 備份存於同瀏覽器來源的 IndexedDB；restore 開新文件。save 寫入磁碟成功後才標記已儲存。離線 CLI 不會更新瀏覽器活頁。預設保存 bitdraw-packed v1，內容為專案 v5；讀取舊 v1–v4，模型不嵌入專案。
 
 `document.focus` 需 expectedRevision，可指定 kind、subjectMode、subjectThreshold；`document.focusPreview` 可輸出 PNG。`document.readRegion` 最多讀 4096 px，以色盤＋RLE 回傳。`document.export` 可帶局部 region；透過 `request request.json output.png` 寫檔。不要將 PNG base64、壓縮專案 data 或 `.bitdraw-runtime.json` 送入對話。
+
+## 提示式遮罩修正與共用規格
+
+`node agent.mjs schema mask.refine` 不需服務連線；活頁可送 `{"action":"command.schema","op":"mask.refine"}`。兩者與核心驗證引用同一份 JSON Schema（Draft 2020-12）。目前 47 個繪圖 op 均已遷移；省略 version 的舊指令以 v1 驗證，mask.refine 必須明確指定 1 或 2。本版尚無 MCP server。
+
+以下為實圖 180 × 180 案例，其他圖片需重新定位：
+
+```json
+{
+  "op":"mask.refine","version":1,"space":"output","layerId":"layer-1",
+  "region":{"x":42,"y":78,"width":35,"height":46},
+  "hints":{"keep":[{"x":59,"y":94},{"x":67,"y":107},{"x":64,"y":117},{"x":48,"y":95}],"remove":[{"x":47,"y":103}]},
+  "uncertainty":0.08,"edgeWeight":3,"maxRemoveFraction":0.6
+}
+```
+
+先送 `document.maskPreview`，帶 documentId、expectedRevision 與上述 command；用 `node agent.mjs SESSION request preview.json preview.png` 保存左右局部比較。PNG 不進入文字回覆；摘要回傳刪除數、不確定保留數、保護攔下數及修改範圍。預演不變更版本或復原歷史。確認後送 `document.apply`，帶同一 documentId、expectedRevision 及 commands 陣列。
+
+保留／刪除各 1–64 點，需在非透明的 ROI 內；ROI 面積最多 65536 格。未知欄位、版本、座標系、衝突點、鎖定圖層、刪除點碰到五官保護範圍均拒絕。maxRemoveFraction 預設 .35，以 ROI 非透明格數為分母，超過則整批失敗。uncertainty 是路徑分數差門檻（0–.9），不是正確機率。不確定像素保持原樣。
+
+`recipes/prompt-mask.json` 可透過 recipe-save 保存；recipe.run 的 values 提供 layerId、region、hints、limit、uncertainty。rectangle 與 maskHints 為新型別，與核心共用欄位驗證。可重用流程結構；座標只適用相同來源、取景與尺寸。建議像素化 → 提示修正 → 分類／配色 → 貼紙輪廓。
+
+修正使用目前圖層已縮色的 RGB 作為導引，只刪除像素，不補回已去背部位。原圖與 source matte 不變；重建會重設修正。已有獨立貼紙輪廓時需先移除它，避免留下孤立外圈。區域標註在像素刪除後失效，需重新分析。
+
+## 共用規格與舊指令轉換
+
+47 個繪圖 op 均使用 dist/command-contracts.js；capabilities 清單與核心驗證共用來源。每份 Schema 標明 version、欄位型別、界限與座標用途（output/source/mixed/none）。這些是欄位規格；文件狀態、圖層 ID、遮罩、座標是否超出目前畫布等，仍需執行核心的動態檢查。
+
+```sh
+node agent.mjs schema
+node agent.mjs schema paint.rect
+node agent.mjs schema mask.refine 2
+node agent.mjs normalize old-commands.json versioned-commands.json
+```
+
+schema 不給 op 時只回傳精簡清單；指定 op 才回完整規格。活頁查詢為 `{"action":"command.schema","op":"mask.refine","version":2}`，省略 op 回目錄。繪圖 op 的 version 與查詢 action 的協定是不同層；本輪不變更檔案／文件傳輸 action 的格式。
+
+舊 op 沒有 version 時按 v1 驗證；mask.refine 一直需要明確版本。normalize 只接受單筆指令或最多 1000 筆陣列，驗證全部成功才寫檔；它不會更新開啟中的文件，也不轉換流程的 $param 佔位符。未知欄位與巢狀欄位現在會拒絕，避免拼錯參數卻默默執行。舊流程保留不帶 version 的寫法即可，解析後與 UI／CLI 走同一核心。
+
+## mask.refine v2：少提示模式
+
+```json
+{
+  "op":"mask.refine","version":2,"space":"output","layerId":"layer-1",
+  "region":{"x":42,"y":78,"width":35,"height":46},
+  "hints":{"remove":[{"x":47,"y":103}]}
+}
+```
+
+這是 180 px 全身動漫比較案例的座標。沿用 document.maskPreview → document.apply，兩次均帶 documentId 與 expectedRevision。autoHints 預設 true；從背景提示相反側選擇不同色的保留候選，再依相近色度、有限亮度差補背景候選。edgeGuard 預設 .015，範圍 0–.3；增加時保留更多與前景相似的像素，但也可能保留背景。不是正確率，也不是新增語意模型。
+
+hints 在 v2 可省略，keep/remove 各可為 0–64 點。無背景提示時，只有既存有效 background 分類能補入；其他有效命名分類可補保留點，自動 area-N 分類不作語意證據。仍找不到可靠兩側候選時回覆 abstained:true、reason，刪除數為 0。不要把這當成已完成去背。autoHints:false 可關閉補點，但仍需手動提供兩側證據。
+
+回覆額外含 manualHints、generatedHints（各為 keep/remove 數量）、edgeRetainedPixels（色彩保護攔下的候選數），不傳大型座標陣列。保留點、既有五官保護、ROI 外部與剩餘像素 RGB 不變。獨立輪廓需先刪除，修正完成後重新生成。重建原圖仍會重設這次修正。
+
+`recipes/prompt-mask-auto.json` 使用 partialMaskHints 型別。保存一次後，以 recipeId、expectedUpdated、documentId、expectedRevision 和 values 執行；region 與 hints 仍需對應目前尺寸。沒有量測實際 Token 消耗，節省的是重複規格、座標輸入與回傳資料量。

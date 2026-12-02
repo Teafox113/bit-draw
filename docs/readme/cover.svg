@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-labelledby="title desc">
+  <title id="title">BIT DRAW — Local pixel studio</title>
+  <desc id="desc">深色底與綠色像素格構成的 BIT DRAW 標題。Import, rebuild, refine. For people and coding agents.</desc>
+  <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#303b36" stroke-width="1"/></pattern></defs>
+  <rect width="1200" height="240" rx="16" fill="#191f22"/>
+  <path d="M0 228H1200V240H0Z" fill="#c7e68c"/>
+  <rect x="790" y="12" width="384" height="216" fill="url(#grid)"/>
+  <g fill="#c7e68c"><path d="M866 52h72v24h-48v24h48v24h-48v24h48v24h-72Z"/><path d="M938 76h24v24h-24Zm0 48h24v24h-24Z"/><rect x="1010" y="76" width="24" height="24"/><rect x="1058" y="124" width="24" height="24"/></g>
+  <g fill="#668079"><rect x="986" y="100" width="24" height="24"/><rect x="1034" y="148" width="24" height="24"/><rect x="1106" y="52" width="24" height="24"/></g>
+  <text x="52" y="47" fill="#c7e68c" font-family="monospace" font-size="14" letter-spacing="3">LOCAL PIXEL STUDIO</text>
+  <text x="48" y="119" fill="#f1f4ed" font-family="Segoe UI,Arial,sans-serif" font-size="68" font-weight="700" letter-spacing="2">BIT DRAW</text>
+  <text x="52" y="163" fill="#c0cbc5" font-family="Segoe UI,Arial,sans-serif" font-size="22">Import. Rebuild. Refine.</text>
+  <text x="52" y="202" fill="#96a69d" font-family="Segoe UI,Arial,sans-serif" font-size="16">For people and coding agents.</text>
+</svg>

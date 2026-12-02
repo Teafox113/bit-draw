@@ -1,0 +1,11 @@
+{
+  "format":"bitdraw-recipe","version":1,"name":"提示式遮罩修正",
+  "description":"先完成 E 像素化，再指定輸出座標的作用範圍與保留／刪除點。只減少遮罩，不補回已去背像素。",
+  "parameters":{
+    "layerId":{"type":"string","default":"layer-1"},
+    "region":{"type":"rectangle"},"hints":{"type":"maskHints"},
+    "limit":{"type":"number","min":0,"max":1,"default":0.35},
+    "uncertainty":{"type":"number","min":0,"max":0.9,"default":0.08}
+  },
+  "commands":[{"op":"mask.refine","version":1,"space":"output","layerId":{"$param":"layerId"},"region":{"$param":"region"},"hints":{"$param":"hints"},"maxRemoveFraction":{"$param":"limit"},"uncertainty":{"$param":"uncertainty"}}]
+}

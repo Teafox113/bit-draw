@@ -1,0 +1,13 @@
+import{readFile,writeFile}from'node:fs/promises';import{execFileSync}from'node:child_process';import assert from'node:assert/strict';import{Engine,activePixels}from'../dist/core.js';import{unpackProject}from'../dist/project-codec.js';
+const session=process.argv[2];if(!session)throw Error('需指定已核對的測試 session');
+const call=(...a)=>JSON.parse(execFileSync(process.execPath,['agent.mjs',session,...a],{encoding:'utf8'}));
+const request=async(name,r,out)=>{const file=`qa/mask-review/${name}.json`;await writeFile(file,JSON.stringify(r));return call('request',file,...(out?[out]:[]));};
+const command=JSON.parse(await readFile('qa/mask-review/anime-photo-180-command.json'));
+const d=call('open','qa/mask-review/anime-photo-180.bitdraw.json');
+const preview=await request('live-preview',{action:'document.maskPreview',documentId:d.id,expectedRevision:d.revision,command},'qa/mask-review/live-preview.png');assert.equal(preview.mask.removedPixels,167);assert.equal(call('inspect',d.id).revision,d.revision);
+const schema=await request('live-schema',{action:'command.schema',op:'mask.refine'});assert.deepEqual(schema.schema,JSON.parse(execFileSync(process.execPath,['agent.mjs','schema','mask.refine'],{encoding:'utf8'})));
+const recipe=call('recipe-save','recipes/prompt-mask.json'),run={action:'recipe.run',documentId:d.id,expectedRevision:d.revision,recipeId:recipe.id,expectedUpdated:recipe.updated,values:{layerId:command.layerId,region:command.region,hints:command.hints,limit:command.maxRemoveFraction}};
+assert.equal((await request('live-recipe-preview',{...run,dryRun:true})).mask.removedPixels,167);assert.equal(call('inspect',d.id).revision,0);assert.equal((await request('live-recipe-apply',run)).mask.removedPixels,167);call('save',d.id,'qa/mask-review/live-recipe.bitdraw.json');
+const load=async f=>new Engine(await unpackProject(JSON.parse(await readFile('qa/mask-review/'+f))));const expected=await load('anime-photo-180-after.bitdraw.json');for(const f of ['live-ui.bitdraw.json','live-recipe.bitdraw.json']){const e=await load(f);assert.deepEqual(activePixels(e.project),activePixels(expected.project));assert.deepEqual(e.project.source,expected.project.source);}
+await writeFile('qa/mask-review/offline-commands.json',JSON.stringify([command]));execFileSync(process.execPath,['cli.mjs','qa/mask-review/anime-photo-180.bitdraw.json','qa/mask-review/offline-commands.json','qa/mask-review/offline.bitdraw.json']);assert.deepEqual(activePixels((await load('offline.bitdraw.json')).project),activePixels(expected.project));
+console.log(JSON.stringify({ok:true,uiRecipeOfflinePixelsMatch:true,sourceUnchanged:true,previewRevisionUnchanged:true,schemaShared:true,recipeId:recipe.id,removedPixels:167}));

@@ -1,8 +1,13 @@
+import {normalizeCommand} from './command-contracts.js';
+import {refinePalette,paletteMethod} from './palette-refine.js';
+import {stickerPixels} from './sticker.js';
+import {cleanIslands} from './island-cleanup.js';
+import {refineMask} from './mask-refine.js';
 // The same deterministic command engine runs in the browser and Node CLI.
 import { mixRgb, segmentRegions, outlinePixels, regionOptions } from './color-tools.js';
 import {regionIndex} from './region-guide.js';
 import {validateLabels,applyLabelCommand,applyRules,invalidateLabels} from './semantic-regions.js';
-import {samplingLayout,sampleExact,protectionMask} from './sampling.js';
+import {samplingLayout,sampleExact,protectionMask,validateDetailStrength} from './sampling.js';
 import {setProtection,validateProtection,cutout,finishPixels} from './pixel-finish.js';
 import {pixelPlan} from './pixel-plan.js';
 import {applyAutoLabels,applyMask} from './auto-regions.js';
@@ -185,13 +190,14 @@ function regionOK(r, w, h) {
   return r;
 }
 function inRegion(x, y, r) { return x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height; }
-export function quantize(pixels, width, height, count, region, weights) {
+export function quantize(pixels, width, height, count, region, weights, boost=8, method='median') {
+  paletteMethod(method);
   integer(count, 2, 64, '色數'); const r = regionOK(region, width, height);
   const hist = new Map();
   for (let y = r.y; y < r.y + r.height; y++) for (let x = r.x; x < r.x + r.width; x++) {
     const i = (y * width + x) * 4; if (!pixels[i + 3]) continue;
     const key = pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2];
-    if (!hist.has(key)) hist.set(key, { rgb: pixels.slice(i, i + 3), n: 0 }); hist.get(key).n+=weights?.[y*width+x]?8:1;
+    if (!hist.has(key)) hist.set(key, { rgb: pixels.slice(i, i + 3), n: 0 }); hist.get(key).n+=weights?.[y*width+x]?boost:1;
   }
   if (hist.size <= count) return pixels.slice();
   const describe = values => {
@@ -207,7 +213,8 @@ export function quantize(pixels, width, height, count, region, weights) {
     for (let i = 0; i < values.length - 1; i++) { sum += values[i].n; cut = i + 1; if (sum >= box.n / 2) break; }
     boxes.push(describe(values.slice(0, cut)), describe(values.slice(cut)));
   }
-  const palette = boxes.map(b => [0, 1, 2].map(c => Math.round(b.values.reduce((s, v) => s + v.rgb[c] * v.n, 0) / b.n)));
+  let palette = boxes.map(b => [0, 1, 2].map(c => Math.round(b.values.reduce((s, v) => s + v.rgb[c] * v.n, 0) / b.n)));
+  if(method==='refined')palette=refinePalette([...hist.values()],palette);
   const result = pixels.slice(), cache = new Map();
   for (let y = r.y; y < r.y + r.height; y++) for (let x = r.x; x < r.x + r.width; x++) {
     const i = (y * width + x) * 4; if (!pixels[i + 3]) continue;
@@ -242,7 +249,7 @@ export class Engine {
   snapshot() { const { source, ...rest } = this.project; return clone(rest); }
   restore(s) { this.project = { ...clone(s), source: this.project.source }; }
   dispatch(command) {
-    if (!command || typeof command.op !== 'string') throw Error('指令缺少 op');
+    command = normalizeCommand(command);
     if (command.op === 'undo' || command.op === 'redo') {
       const from = command.op === 'undo' ? this.history : this.future, to = command.op === 'undo' ? this.future : this.history;
       if (from.length) { to.push(this.snapshot()); this.restore(from.pop()); } return this.project;
@@ -259,10 +266,19 @@ export class Engine {
   }
   apply(c) {
     const p = this.project;
+    if(c.op==='mask.refine'){editable(p);const result=refineMask(p,c);if(result.removedPixels)invalidateLabels(p,[p.activeLayerId],'遮罩已修正，請核對分類');p.metadata??={};p.metadata.extensions??={};p.metadata.extensions.lastMaskRefine=result;return;}
+    if(c.op==='image.cleanIslands'){
+      editable(p);
+      const sticker=p.metadata?.extensions?.lastSticker;
+      if(sticker?.sourceLayerId===p.activeLayerId&&p.layers.some(l=>l.id===sticker.layerId))throw Error('請先刪除既有貼紙輪廓圖層，再清理並重建輪廓');
+      const result=cleanIslands(p,activePixels(p),c);
+      if(result.removedPixels)invalidateLabels(p,[p.activeLayerId],'已移除離散碎點，請重新核對範圍');
+      p.metadata??={};p.metadata.extensions??={};p.metadata.extensions.lastIslandCleanup={...result,layerId:p.activeLayerId};return;
+    }
     if(c.op==='detail.protect'){editable(p);setProtection(p,c.regions);return;}
     if(c.op==='image.autoFocus'){editable(p);const result=detectFocus(p.source,c),mapped=projectFocus(p,result);setProtection(p,mapped.protect);p.metadata.extensions.autoFocus={...focusSummary(result),protectedRegions:mapped.protect.length,subjectBounds:mapped.subjectBounds};return;}
     if(c.op==='image.cutout'){editable(p);if(c.autoSubject){const result=detectFocus(p.source,c);if(result.subject.reliability==='none'||result.subject.reliability!=='high'&&!c.allowUncertain)throw Error('主體邊界需人工確認；先 focus 預覽，或明確 allowUncertain');const {mask}=projectFocus(p,result),px=activePixels(p);for(let i=0;i<mask.length;i++)if(!mask[i])px.fill(0,i*4,i*4+4);}else cutout(p,c);return;}
-    if(c.op==='image.finish'){editable(p);if(c.detailMode!==undefined&&!['balanced','strong','crisp'].includes(c.detailMode))throw Error('細節模式需 balanced/strong/crisp');for(const key of ['autoProtect','restoreDetails'])if(c[key]!==undefined&&typeof c[key]!=='boolean')throw Error(`${key} 需為布林值`);if(c.autoProtect&&c.protect!==undefined)throw Error('autoProtect 與 protect 請擇一');if(c.autoProtect)this.apply({op:'image.autoFocus',kind:c.kind??'auto',subjectMode:c.removeBackground||c.subjectMode||'fast',subjectThreshold:c.subjectThreshold});const protect=c.protect??p.metadata?.extensions?.detailProtection?.regions??[],restore=c.restoreDetails&&(!c.autoProtect||protect.length>0);if(restore&&!p.grid.output)throw Error('細節還原請先使用精確尺寸像素化');const detail=restore?sampleExact(p.source,p.grid,{protect,onlyProtected:true,detailMode:c.detailMode??'strong'}).pixels:undefined;finishPixels(p,{...c,restoreDetails:!!restore},detail);return;}
+    if(c.op==='image.finish'){editable(p);validateDetailStrength(c.detailStrength);if(c.detailMode!==undefined&&!['balanced','strong','crisp','natural'].includes(c.detailMode))throw Error('細節模式需 balanced/strong/crisp/natural');for(const key of ['autoProtect','restoreDetails'])if(c[key]!==undefined&&typeof c[key]!=='boolean')throw Error(`${key} 需為布林值`);if(c.autoProtect&&c.protect!==undefined)throw Error('autoProtect 與 protect 請擇一');if(c.autoProtect)this.apply({op:'image.autoFocus',kind:c.kind??'auto',subjectMode:c.removeBackground||c.subjectMode||'fast',subjectThreshold:c.subjectThreshold});const protect=c.protect??p.metadata?.extensions?.detailProtection?.regions??[],restore=c.restoreDetails&&(!c.autoProtect||protect.length>0);if(restore&&!p.grid.output)throw Error('細節還原請先使用精確尺寸像素化');const detail=restore?sampleExact(p.source,p.grid,{protect,onlyProtected:true,detailMode:c.detailMode??'strong',detailStrength:c.detailStrength}).pixels:undefined;finishPixels(p,{...c,restoreDetails:!!restore},detail);return;}
     if(c.op==='region.autolabel'){applyAutoLabels(p,c);return;}
     if(c.op==='region.mask'){applyMask(p,c);return;}
     if(c.op==='image.pipeline'){
@@ -276,13 +292,13 @@ export class Engine {
     if(['region.label','region.label.update','region.label.delete'].includes(c.op)){applyLabelCommand(p,c);return;}
     if(c.op==='region.rules.apply'){if(!['current','source'].includes(c.reference??'current'))throw Error('reference 需 current 或 source');let reference;if(c.reference==='source'){const r=reconstruct(p.source,p.grid);if(r.width!==p.width||r.height!==p.height)throw Error('原圖格線與畫布尺寸不符');reference=r.pixels;}applyRules(p,c,reference);return;}
     if(c.op==='image.pixelize'){
-      if(c.featureMode!==undefined&&!['balanced','crisp'].includes(c.featureMode))throw Error('featureMode 需 balanced/crisp');
+      if(c.featureMode!==undefined&&!['balanced','crisp','natural'].includes(c.featureMode))throw Error('featureMode 需 balanced/crisp/natural');
       if(c.preserveFeatures!==undefined&&typeof c.preserveFeatures!=='boolean')throw Error('preserveFeatures 需為布林值');
       if(c.preserveFeatures&&c.protect!==undefined)throw Error('preserveFeatures 與 protect 請擇一');
       if(c.preserveFeatures&&(c.width===undefined||c.height===undefined))throw Error('五官優先縮色需指定精確寬高');
       const plan=pixelPlan(p.source,c);this.apply({op:'rebuild',grid:plan.grid});
-      if(c.preserveFeatures){this.apply({op:'image.autoFocus',kind:c.kind??'auto',subjectMode:c.removeBackground||c.subjectMode||'fast',subjectThreshold:c.subjectThreshold});const regions=p.metadata.extensions.detailProtection.regions,mask=protectionMask(regions,p.width,p.height),px=activePixels(p),detail=sampleExact(p.source,p.grid,{protect:regions,onlyProtected:true,detailMode:c.featureMode??'balanced'}).pixels;for(let i=0;i<mask.length;i++)if(mask[i]&&px[i*4+3]&&detail[i*4+3])px.splice(i*4,3,...detail.slice(i*4,i*4+3));p.frames[0].cels[p.activeLayerId]=quantize(px,p.width,p.height,plan.colors,undefined,mask);p.metadata.extensions.featureSampling={regions:regions.length,mode:c.featureMode??'balanced',paletteWeight:8,smallRegions:regions.filter(r=>r.width<3||r.height<2).length};}
-      else this.apply({op:'palette.reduce',count:plan.colors});if(c.protect)setProtection(p,c.protect);if(c.finish)this.apply({...c.finish,op:'image.finish'});return;
+      if(c.preserveFeatures){this.apply({op:'image.autoFocus',kind:c.kind??'auto',subjectMode:c.removeBackground||c.subjectMode||'fast',subjectThreshold:c.subjectThreshold});const regions=p.metadata.extensions.detailProtection.regions,mask=protectionMask(regions,p.width,p.height),px=activePixels(p),detail=sampleExact(p.source,p.grid,{protect:regions,onlyProtected:true,detailMode:c.featureMode??'balanced',detailStrength:c.featureStrength}).pixels;for(let i=0;i<mask.length;i++)if(mask[i]&&px[i*4+3]&&detail[i*4+3])px.splice(i*4,3,...detail.slice(i*4,i*4+3));p.frames[0].cels[p.activeLayerId]=quantize(px,p.width,p.height,plan.colors,undefined,mask,c.featureMode==='natural'?1:8,c.paletteMethod);p.metadata.extensions.featureSampling={regions:regions.length,mode:c.featureMode??'balanced',...(c.featureMode==='natural'?{strength:c.featureStrength??35}:{}),paletteWeight:c.featureMode==='natural'?1:8,paletteMethod:plan.command.paletteMethod,smallRegions:regions.filter(r=>r.width<3||r.height<2).length};}
+      else this.apply({op:'palette.reduce',count:plan.colors,method:c.paletteMethod});if(c.protect)setProtection(p,c.protect);if(c.finish)this.apply({subjectMode:c.removeBackground||c.subjectMode||'fast',subjectThreshold:c.subjectThreshold,...c.finish,op:'image.finish'});return;
     }
     if(c.op==='project.rename'){if(typeof c.name!=='string'||!c.name.trim()||c.name.trim().length>200)throw Error('文件名稱需為 1–200 字');p.name=c.name.trim();return;}
     const frame = p.frames.find(f => f.id === p.activeFrameId);
@@ -387,6 +403,11 @@ export class Engine {
       if(verified&&result.regions[id].id!==c.regionId)throw Error('區域形狀已變動，請重新分析；未修改像素');
       for(let y=r.y;y<r.y+r.height;y++)for(let x=r.x;x<r.x+r.width;x++){const pos=y*p.width+x;if(result.labels[pos]===id)px.splice(pos*4,3,...color.slice(0,3));}return;
     }
+    if(c.op==='outline.sticker') {
+      if(p.layers.length>=MAX_LAYERS)throw Error('最多 16 個圖層');if(c.region!==undefined)throw Error('貼紙輪廓使用整個目前圖層，不接受 region');
+      const result=stickerPixels(p,px,c),id=newId(p.layers,'layer');p.layers.splice(index,0,{id,name:'雙層貼紙輪廓',visible:true,locked:false,opacity:1,type:'raster'});frame.cels[id]=result.pixels;
+      p.metadata??={};p.metadata.extensions??={};p.metadata.extensions.lastSticker={...result.summary,layerId:id,sourceLayerId:p.activeLayerId};return;
+    }
     if(c.op==='outline.auto') {
       if(p.layers.length>=MAX_LAYERS)throw Error('最多 16 個圖層');
       const pixels=outlinePixels(px,p.width,p.height,{...c,region:r,rgb:parseColor(c.color)});
@@ -413,7 +434,7 @@ export class Engine {
     if (c.op === 'selection.clear') {
       for (let y = r.y; y < r.y+r.height; y++) for (let x = r.x; x < r.x+r.width; x++) px.fill(0, (y*p.width+x)*4, (y*p.width+x)*4+4); return;
     }
-    if (c.op === 'palette.reduce') { p.frames[0].cels[p.activeLayerId] = quantize(px, p.width, p.height, c.count, c.region); return; }
+    if (c.op === 'palette.reduce') { p.frames[0].cels[p.activeLayerId] = quantize(px, p.width, p.height, c.count, c.region,undefined,8,c.method); return; }
     if (c.op === 'paint.stroke' || c.op === 'erase.stroke') {
       if (!Array.isArray(c.points) || !c.points.length || c.points.length > 65536) throw Error('筆畫座標無效');
       const color = c.op === 'erase.stroke' ? [0, 0, 0, 0] : parseColor(c.color);

@@ -1,0 +1,6 @@
+{
+  "format":"bitdraw-recipe","version":1,"name":"少提示遮罩修正 v2",
+  "description":"提供局部範圍與一個背景點，自動補保留候選。先預覽；同圖同尺寸才能重用座標。",
+  "parameters":{"layerId":{"type":"string","default":"layer-1"},"region":{"type":"rectangle"},"hints":{"type":"partialMaskHints","default":{}},"limit":{"type":"number","min":0,"max":1,"default":0.35}},
+  "commands":[{"op":"mask.refine","version":2,"space":"output","layerId":{"$param":"layerId"},"region":{"$param":"region"},"hints":{"$param":"hints"},"maxRemoveFraction":{"$param":"limit"}}]
+}

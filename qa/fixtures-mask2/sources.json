@@ -1,0 +1,35 @@
+[
+  {
+    "name": "face",
+    "width": 440,
+    "height": 440,
+    "file": "face.rgba.gz",
+    "sha256": "c51d54059c3bef7d4c1446fc687aee496e4d94bb4d137192d98f0b66da29803e",
+    "downloadSha256": "6035d94f0d446f87558fea4af285a014a5bc4b517eb605a1b6a2f4c88da35df1",
+    "author": "Kasuga",
+    "license": "CC-BY-SA-3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Wikipe-tan_face.png"
+  },
+  {
+    "name": "pointing",
+    "width": 1300,
+    "height": 1300,
+    "file": "pointing.rgba.gz",
+    "sha256": "77c92f5cf5db248a512ca6c6dba5d9d5964c705f44894d6354685baded615d53",
+    "downloadSha256": "0eb39bc924198ee65cc7dfd7c9bb34ec39915848f94e6e2b29bdb8d5d56d48a4",
+    "author": "Kasuga",
+    "license": "CC-BY-SA-3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Wikipe-tan_do_not.png"
+  },
+  {
+    "name": "cat",
+    "width": 451,
+    "height": 300,
+    "file": "cat.rgba.gz",
+    "sha256": "64fe24103e06b43e8610a29557ae4ffb479e8ed4d420c82d7a144f4c688270f7",
+    "downloadSha256": "596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb",
+    "author": "Stefan van der Walt",
+    "license": "CC0-1.0",
+    "url": "https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.chelsea"
+  }
+]

@@ -1,3 +1,4 @@
+import {normalizeCommand} from './command-contracts.js';
 import {Engine} from './core.js';
 import {Workspace} from './workspace.js';
 import {packProject,unpackProject} from './project-codec.js';
@@ -12,6 +13,6 @@ async function handle(m){const start=performance.now();try{if(m.task==='drop'){s
  if(m.task==='pack')result=await packProject(p);
  else if(m.task==='plan'){await ready;await prepareCommands(source,[m.options]);result=compactPlan(pixelPlan(source,m.options));}
  else if(m.task==='focus'){await ready;if(['model','quality','anime'].includes(m.options.subjectMode))await prepareSubject(source,m.options.subjectMode);const f=detectFocus(source,m.options);result={...focusSummary(f),protect:projectFocus(p,f).protect,subjectBounds:projectFocus(p,f).subjectBounds,...(m.options.preview?{previewMask:{width:f.maskWidth,height:f.maskHeight,pixels:f.mask}}:{})};}
- else if(m.task==='apply'){await ready;await prepareCommands(source,m.commands);const e=Object.create(Engine.prototype);Object.assign(e,{project:p,history:[],future:[]});const w=new Workspace();w.documents=[{id:m.documentId,engine:e,revision:m.revision,dirty:false,view:{}}];w.activeId=m.documentId;const summary=w.apply(m.documentId,m.commands,{expectedRevision:m.revision});const {source:omit,...project}=e.project;result={summary,project};}
+ else if(m.task==='apply'){m.commands=m.commands.map(normalizeCommand);await ready;await prepareCommands(source,m.commands);const e=Object.create(Engine.prototype);Object.assign(e,{project:p,history:[],future:[]});const w=new Workspace();w.documents=[{id:m.documentId,engine:e,revision:m.revision,dirty:false,view:{}}];w.activeId=m.documentId;const summary=w.apply(m.documentId,m.commands,{expectedRevision:m.revision});const {source:omit,...project}=e.project;result={summary,project};}
  else throw Error('未知背景工作');self.postMessage({id:m.id,result,ms:performance.now()-start});
  }catch(error){self.postMessage({id:m.id,error:error.message});}};

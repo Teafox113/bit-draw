@@ -11,7 +11,14 @@
     "setup:models": "node scripts/setup-models.mjs",
     "cli": "node cli.mjs",
     "setup:anime": "node scripts/setup-models.mjs --anime",
-    "test:images": "node qa/verify-v11.mjs"
+    "test:images": "node qa/verify-v11.mjs",
+    "review:sampling": "node qa/compare-sampling.mjs",
+    "review:e": "node qa/compare-e.mjs",
+    "review:islands": "node qa/compare-islands.mjs",
+    "review:masks:prepare": "node qa/prepare-mask-review.mjs",
+    "review:masks": "node qa/compare-masks.mjs",
+    "review:mask-auto:prepare": "node qa/prepare-mask-auto.mjs",
+    "review:mask-auto": "node qa/compare-mask-auto.mjs"
   },
   "engines": {
     "node": ">=20"

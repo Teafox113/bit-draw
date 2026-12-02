@@ -4,10 +4,10 @@ import {COMMANDS} from './workspace.js';
 import {inspectRegions,regionIndex} from './region-guide.js';
 import {initSemantic} from './semantic-studio.js';
 
-export function initAutomation({workspace,capture,busy,restore,request,message}){
+export function initAutomation({getCanvasSelection,workspace,capture,busy,restore,request,message}){
   const library=new LocalLibrary(),owner=crypto.randomUUID(),backups=new BackupCoordinator(library,owner),$=id=>document.getElementById(id);
   let saving=false,lastError='',recipeId=null,recipeUpdated=null,regionResult=null,selectedRegion=null,recipePreview=null;
-  const semantic=initSemantic({workspace,request,message,getSelection:()=>({regionResult,selectedRegion})});
+  const semantic=initSemantic({getCanvasSelection,workspace,request,message,getSelection:()=>({regionResult,selectedRegion})});
   const status=text=>$('backupStatus').textContent=text;
   async function flush(force=false){
     if(busy())throw Error('請先完成筆畫或檔案操作');capture();saving=true;
