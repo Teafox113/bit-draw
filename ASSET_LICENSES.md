@@ -38,6 +38,10 @@ README 展示圖片：`docs/readme/pixel-*.png` 沿用 Wikipe-tan full length �
 
 `docs/readme/grid-v12.png` 和 `docs/readme/colors-v12.png` 收錄 Kasuga 的 Wikipe-tan 臉部、指向前方及全身角色，Stefan van der Walt 的 Chelsea、NASA 太空人與 Rachel Michetti 的咖啡。各圖使用的素材依圖中內容而定。修改包含縮放、縮色、雙圈描邊、重新取樣與並排比較。兩張比較圖以 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 分享。原始檔的署名、來源和個別授權見 [第一組](qa/fixtures-mask2/sources.json)與[第二組](qa/fixtures-v11/sources.json)。線上 BOTANICAL-01 為專案內程式繪製的範例。
 
+## 0.16 同角色動作示例
+
+[三格信使原圖](dist/examples/poses.png)由 OpenAI ImageGen 依本專案的文字提示生成，未提供外部角色參考圖。[四欄比較](docs/readme/poses-v16.png)和[眼部預演](docs/readme/wave-patch-v16.png)由 BIT DRAW 產生。原圖隨試用版提供作測試用途。程式碼的 MIT 授權不代表對生成角色的獨占或第三方權利保證。[生成提示與重現步驟](qa/POSE-REVIEW.md)。
+
 ## 0.15 角色精修與局部操作
 
 [角色與配色](docs/readme/characters-v15.png)、[局部比較](docs/readme/feedback-v15.png)、[雙眼預演](docs/readme/eyes-v15.png)與[背帶預演](docs/readme/belt-v15.png)沿用下方信使與藥師兩張 AI 原圖。由 BIT DRAW 核心及本機 CLI 產生，詳見[實測紀錄](qa/STYLE-REVIEW.md)。

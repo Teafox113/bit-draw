@@ -1,20 +1,20 @@
 # BIT DRAW
 
-**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/STYLE-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
+**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/POSE-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
 
-Turn AI pixel art into editable sprites. Refine facial details, try a new colour ramp or patch just the eyes without rebuilding the canvas.
+Turn AI pixel art into editable sprites. Build a palette from one pose, reuse it across the set, and compare small repairs before you apply them.
 
-**[試用 0.15](https://teafox113.github.io/bit-draw/)**　點「AI 信使」或「AI 藥師」，展開「角色色階」試用紫髮綠衣。想只改眼睛或嘴角，可以在「再修一個區域」選擇範圍，往下看修改前後的局部比對。
+**[試用 0.16](https://teafox113.github.io/bit-draw/)**　先點「站姿」，再點「固定這張的色盤和輪廓」。切換到「跑步」或「揮手」，看同一套髮色、衣服和描邊如何套到不同角度。
 
-### 64 × 64 的角色，還能改哪些細節？
+### 同一位信使，三個動作
 
-**左欄為 0.14，中欄為 0.15，右欄為 0.15 自訂配色。** 兩張 AI 角色原圖都限制在 24 色以內重建，下圖放大顯示。
+**從左到右依序為 AI 原圖、0.15 各自縮色、0.16 自動分區、0.16 共用站姿配色。** 每張輸出 80 × 80 px，色數上限 24。第三欄用紫色標頭髮、青色標眼睛、綠色標衣服、黃色標配件。
 
-![信使和藥師的舊版、角色精修和自訂色階](docs/readme/characters-v15.png)
+![信使正面站姿、側身跑步與斜身揮手的原圖、各自縮色、分區與共用配色](docs/readme/poses-v16.png)
 
-信使的上唇接起來了，藥師的披風少了幾個突出的轉角。兩張圖的衣服都能換主色，髮飾和繡線仍可能誤選。全身像的五官只占幾格，建議從 96 × 96 開始。
+直接讀取 PNG 時，三張合計的不同顏色從 **70 色降到 22 色**。在瀏覽器載入同一組圖則為 24 色。兩種方式都保留了每張重建後的透明邊界。側臉只標出一隻眼睛，抬起的靴子仍有幾格被歸到外套。
 
-[看局部預演與實測](qa/STYLE-REVIEW.md) · [角色原圖對照](qa/CHARACTER-REVIEW.md) · [非規則格線](qa/AI-REVIEW.md) · [原生保護](qa/GRID-REVIEW.md) · [素材與授權](ASSET_LICENSES.md)
+[三種尺寸與局部選優](qa/POSE-REVIEW.md) · [0.15 角色精修與換色](qa/STYLE-REVIEW.md) · [角色原圖對照](qa/CHARACTER-REVIEW.md) · [非規則格線](qa/AI-REVIEW.md) · [原生保護](qa/GRID-REVIEW.md) · [素材與授權](ASSET_LICENSES.md)
 
 | 想做的事 | 開始方式 |
 |---|---|
@@ -144,7 +144,18 @@ npm run setup:anime
 
 ## 給 Codex／Claude 使用
 
-工作台與代理共用同一個繪圖核心。用 `character` 預演，預設只看摘要。加上 `--preview` 才會另存一張最多三行的局部比對圖，方便代理直接檢查。
+**處理一組動作**　先用 `node agent.mjs sessions` 和 `node agent.mjs SESSION list` 找到文件。假設已匯入三個動作，下例從第一張建立規則，預演三張，確認後才一起套用。請換成自己的連線 ID、文件 ID 和版本。
+
+```sh
+node agent.mjs SESSION series doc-2 0 qa/pose-job.json --profile team.json --preview parts.png
+node agent.mjs SESSION poses team.json doc-2@0 doc-3@0 doc-4@0
+node agent.mjs SESSION poses team.json doc-2@0 doc-3@0 doc-4@0 --commit
+node agent.mjs SESSION patch doc-3 1 eyes auto --preview eyes.png
+```
+
+`poses` 只回傳每張的摘要，色盤存在本機。最後一行比較保留原樣和局部修正方案，只輸出眼部小圖。看到 `keep` 就不用提交。詳見[指令規格與復原方式](docs/COMMANDS.md)。
+
+**處理單張圖**　工作台與代理共用同一個繪圖核心。用 `character` 預演，預設只看摘要。加上 `--preview` 才會另存一張最多三行的局部比對圖，方便代理直接檢查。
 
 ```sh
 node agent.mjs sessions
@@ -233,6 +244,8 @@ npm test
 npm run review:ai
 npm run review:characters
 npm run review:style
+npm run review:poses
+npm run review:poses -- --canvas
 npm run review:grid
 npm run build:trial
 npm run test:images

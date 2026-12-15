@@ -2,8 +2,20 @@ import {readFile} from 'node:fs/promises';
 import {inflateSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 
+// Simulate the 8-bit premultiplied canvas round trip for translucent edges.
+export function canvasSource(source){
+  const pixels=source.pixels.slice();
+  for(let i=0;i<pixels.length;i+=4){
+    const a=pixels[i+3];
+    if(a===255)continue;
+    for(let j=i;j<i+3;j++)pixels[j]=a?Math.round(Math.round(pixels[j]*a/255)*255/a):0;
+  }
+  return {...source,pixels};
+}
+
 // Minimal decoder limited to the pinned, non-interlaced 8-bit test originals.
-const ids={courier:'6ff9f1db8cdb2ea663ef4add15f6b4159633e88677f155842fba495630a750bd',
+const ids={poses:'4e3217d8692e50998490c9d4d72bf836dce8aa4a93c29247a97640b588c891af',
+  courier:'6ff9f1db8cdb2ea663ef4add15f6b4159633e88677f155842fba495630a750bd',
   herbalist:'9741a72bd0b2945a20086b200d3f24d4bbed675b089f776f6dbb2273d0a6439c',
   panda:'5d46e634ccd60fad7fc7a6d69e0e2910bc490fdc122de73b6b8d543985cc004c',
   kettle:'d8b12ba599e1b345a5f364369bedb98b373fecd2e91d858ffafe2b31d2911226'};

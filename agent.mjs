@@ -1,3 +1,4 @@
+import {batchSeries} from './agent-series.mjs';
 import {commandSchema,normalizeCommand} from './dist/command-contracts.js';
 import {readFile,writeFile,stat} from 'node:fs/promises';
 import path from 'node:path';
@@ -7,12 +8,18 @@ async function readJson(file){if((await stat(file)).size>160*1024*1024)throw Err
 async function main(){
   if(args[0]==='normalize'){if(!args[1]||!args[2])throw Error('需輸入與輸出 JSON 路徑');const input=await readJson(args[1]),batch=Array.isArray(input)?input:[input];if(!batch.length||batch.length>1000)throw Error('需 1–1000 筆指令');const normalized=batch.map(normalizeCommand);await writeFile(args[2],JSON.stringify(Array.isArray(input)?normalized:normalized[0],null,2));console.log(JSON.stringify({ok:true,output:args[2],commands:normalized.length}));return;}
   if(args[0]==='schema'){console.log(JSON.stringify(commandSchema(args[1],args[2]===undefined?1:Number(args[2]))));return;}
-  if(args[0]==='help'){console.log(JSON.stringify({usage:'node agent.mjs schema [OP [VERSION]] | normalize input.json output.json | sessions | SESSION list | SESSION inspect DOC | SESSION grid DOC | SESSION score DOC [LAYER] | SESSION character DOC REV [job.json] [--preview crops.png | --commit] | SESSION patch DOC REV (eyes|face|mouth|left|right|x,y,w,h|job.json) [contrast|resample|smooth|structure] [--preview crops.png | --commit] | SESSION local DOC REV [options.json] [--preview crops.png | --commit] | SESSION best DOC REV [options.json] [--commit] | SESSION audit DOC [goal.json] | SESSION deliver DOC REV goal.json output.png | SESSION repair DOC REV [options.json] [--commit] | SESSION focus DOC options.json | SESSION regions DOC [options.json] | SESSION labels DOC | SESSION segment-plan DOC options.json | SESSION atlas DOC output.png | SESSION rules | SESSION rule ID [output.json] | SESSION rule-save rules.json | SESSION rule-run run.json | SESSION pixel-plan DOC [options.json] | SESSION source DOC output.png | SESSION recipes | SESSION recipe ID [output.json] | SESSION recipe-save recipe.json | SESSION run request.json | SESSION backups | SESSION backup | SESSION restore BACKUP_ID | SESSION apply request.json | SESSION request request.json [outputPath] | SESSION open project.json | SESSION import image.png [--brief] | SESSION save DOC output.json | SESSION export DOC output.png',...capabilities()}));return;}
+  if(args[0]==='help'){console.log(JSON.stringify({usage:'node agent.mjs schema [OP [VERSION]] | normalize input.json output.json | sessions | SESSION list | SESSION inspect DOC | SESSION grid DOC | SESSION score DOC [LAYER] | SESSION series DOC REV [job.json] [--profile shared.json] [--preview map.png | --commit] | SESSION poses shared.json DOC@REV ... [--commit] | SESSION character DOC REV [job.json] [--preview crops.png | --commit] | SESSION patch DOC REV (eyes|face|mouth|left|right|x,y,w,h|job.json) [auto|contrast|resample|smooth|structure] [--preview crops.png | --commit] | SESSION local DOC REV [options.json] [--preview crops.png | --commit] | SESSION best DOC REV [options.json] [--commit] | SESSION audit DOC [goal.json] | SESSION deliver DOC REV goal.json output.png | SESSION repair DOC REV [options.json] [--commit] | SESSION focus DOC options.json | SESSION regions DOC [options.json] | SESSION labels DOC | SESSION segment-plan DOC options.json | SESSION atlas DOC output.png | SESSION rules | SESSION rule ID [output.json] | SESSION rule-save rules.json | SESSION rule-run run.json | SESSION pixel-plan DOC [options.json] | SESSION source DOC output.png | SESSION recipes | SESSION recipe ID [output.json] | SESSION recipe-save recipe.json | SESSION run request.json | SESSION backups | SESSION backup | SESSION restore BACKUP_ID | SESSION apply request.json | SESSION request request.json [outputPath] | SESSION open project.json | SESSION import image.png [--brief] | SESSION save DOC output.json | SESSION export DOC output.png',...capabilities()}));return;}
   const runtime=JSON.parse(await readFile(new URL('./.bitdraw-runtime.json',import.meta.url),'utf8'));
   const call=async(route,data)=>{const res=await fetch(runtime.url+'/api/'+route,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+runtime.token,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const result=await res.json();if(!res.ok||result.ok===false){const e=Error(result.error||'Request failed');e.uncertain=result.uncertain;throw e;}return result;};
   if(args[0]==='sessions'){console.log(JSON.stringify(await call('sessions')));return;}
   const [sessionId,action,arg]=args;
-  let output=args[3],previewPath;
+  let output=args[3],previewPath,profilePath;
+  if(action==='poses'){
+    const targets=args.slice(3),commit=targets.at(-1)==='--commit';
+    if(commit)targets.pop();
+    console.log(JSON.stringify(await batchSeries(call,sessionId,await readJson(arg),targets,commit)));
+    return;
+  }
   if(!sessionId||!action)throw Error('Usage: node agent.mjs sessions | <sessionId> <list|inspect|apply|request|open|save|export> [documentId or request.json or project.json] [outputPath]');
   let request;
   if(action==='list')request={action:'documents.list'};
@@ -40,12 +47,16 @@ async function main(){
     output=args[5];
   }
   else if(action==='score')request={action:'document.score',documentId:arg,layerId:output};
-  else if(['repair','best','local','character','patch'].includes(action)){
+  else if(['repair','best','local','character','series','patch'].includes(action)){
     const tail=args.slice(4),commit=tail.at(-1)==='--commit';
     if(commit)tail.pop();
-    if(['character','local','patch'].includes(action)&&tail.at(-2)==='--preview'){
+    if(['series','character','local','patch'].includes(action)&&tail.at(-2)==='--preview'){
       previewPath=tail.pop();tail.pop();
       if(commit||!previewPath.toLowerCase().endsWith('.png'))throw Error('Preview only, specify a PNG path');
+    }
+    if(action==='series'&&tail.at(-2)==='--profile'){
+      profilePath=tail.pop();tail.pop();
+      if(commit||!profilePath.toLowerCase().endsWith('.json'))throw Error('--profile 僅限預演，請指定 JSON 路徑');
     }
     if(!/^\d+$/.test(output))throw Error('請指定 revision');
     let options;
@@ -77,11 +88,20 @@ async function main(){
   if(action==='import'&&output==='--brief'){
     const {id,revision,source}=result;
     console.log(JSON.stringify({id,revision,size:[source.width,source.height]}));
-  }else if(['character','local','patch'].includes(action)){
-    const {revision,dryRun,asset:{pass,size,colors,selected,quality,local,character,patch,review}}=result;
+  }else if(['series','character','local','patch'].includes(action)){
+    const {revision,dryRun,asset:{pass,size,colors,selected,quality,local,character,patch,series,review}}=result;
     if(result.png&&previewPath)await writeFile(previewPath,Buffer.from(result.png,'base64'));
+    if(series){
+      if(profilePath){
+        const {line,style,...config}=request.commands[0];
+        await writeFile(profilePath,JSON.stringify({...config,width:size[0],height:size[1],style:series.style},null,2)+'\n',{flag:'wx'});
+      }
+      console.log(JSON.stringify({revision,dryRun,pass,size,colors,score:quality.score,eyes:series.eyes,
+        parts:series.counts,missing:series.missing,profile:profilePath,preview:result.png?previewPath:undefined,review}));
+      return;
+    }
     console.log(JSON.stringify({revision,dryRun,pass,size,colors,base:selected,score:quality.score,
-      ...(patch?{method:patch.method,changed:patch.changed,prior:patch.prior}:local?{features:local.features,ink:local.ink,changed:local.changed,tiles:local.used,fallback:local.fallback}:{native:true}),
+      ...(patch?{method:patch.method,ranks:patch.ranks,changed:patch.changed,prior:patch.prior}:local?{features:local.features,ink:local.ink,changed:local.changed,tiles:local.used,fallback:local.fallback}:{native:true}),
       ...(character?{details:character.details,smooth:character.smoothed,prior:character.prior,ramps:character.ramps,reverted:character.reverted}:{}),
       ...(result.png?{preview:previewPath,rows:(patch??local).regions.map(r=>action==='local'?r.name:[r.name,r.x,r.y,r.width,r.height])}:{}),review}));
   }else if(action==='best'){

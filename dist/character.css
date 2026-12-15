@@ -11,3 +11,14 @@
 .rampActions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .rampActions button{font-size:12px;padding:5px 7px}
 #assetPanel #characterTools,#assetPanel #patchTools{margin:8px 0}
+
+#seriesTools:not([hidden]){display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--line,#414950);border-radius:8px}
+#seriesTools .lineRule,#seriesTools .styleActions,#partKey{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#seriesTools select,#seriesTools input[type=color]{width:100%;margin-top:4px;height:34px;padding:3px}
+#seriesTools button{font-size:13px;padding:6px 4px}
+#pinStyle:enabled{background:#c5ec82;color:#18221d}
+#partKey span{border-left:7px solid;padding-left:5px;font-size:12px}
+#styleNote{font-size:12px;overflow-wrap:anywhere}
+.poseButtons{display:flex;gap:2px}
+.poseButtons button{border-color:#63854a;color:#d3f6a7}
+.poseButtons button[aria-pressed=true]{background:#314435}

@@ -1,4 +1,4 @@
-import {aiSource} from './ai-source.mjs';
+import {aiSource,canvasSource} from './ai-source.mjs';
 import {png} from './png.mjs';
 import {writeFile} from 'node:fs/promises';
 import {Engine,makeProject,composite} from '../dist/core.js';
@@ -7,15 +7,6 @@ import assert from 'node:assert/strict';
 // Simulate an 8-bit premultiplied canvas round trip without replacing the
 // reference images from the raw PNG run. Both algorithms get the same RGBA.
 const canvas=process.argv.includes('--canvas');
-function canvasSource(source){
-  const pixels=source.pixels.slice();
-  for(let i=0;i<pixels.length;i+=4){
-    const a=pixels[i+3];
-    if(a===255)continue;
-    for(let j=i;j<i+3;j++)pixels[j]=a?Math.round(Math.round(pixels[j]*a/255)*255/a):0;
-  }
-  return {...source,pixels};
-}
 const side=396,width=side*3,height=side*2,board=Buffer.alloc(width*height*4);
 const sheets=Buffer.alloc(432*2*336*4);
 function show({width:w,height:h,pixels:p},col,row){

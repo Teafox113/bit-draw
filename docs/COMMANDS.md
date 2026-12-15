@@ -17,6 +17,40 @@ node agent.mjs SESSION source DOC source-preview.png
 
 `SESSION`、`DOC` 與 revision 必須使用實際回傳值。每個瀏覽器分頁各自連線，頁面內可有多份文件。`inspect` 只回傳尺寸、圖層、色盤、版本等摘要，不回傳原圖、模型或完整遮罩。
 
+## 0.16　系列共用和局部選優
+
+先用 `sessions` 和 `SESSION list` 找到工作台與文件。以下用三張**新匯入**的單人圖示範。請替換 SESSION、文件 ID 與版本。重建會覆寫主體，舊稿請先保存。
+
+```sh
+node agent.mjs SESSION series doc-2 0 qa/pose-job.json --profile team.json --preview parts.png
+node agent.mjs SESSION poses team.json doc-2@0 doc-3@0 doc-4@0
+node agent.mjs SESSION series doc-3 0 team.json --preview check.png
+node agent.mjs SESSION poses team.json doc-2@0 doc-3@0 doc-4@0 --commit
+node agent.mjs SESSION patch doc-3 1 eyes auto --preview eye.png
+```
+
+1. 選一張五官和服裝清楚的圖來建色盤。`--profile` 僅限預演，寫入新的 JSON 檔案，放在 `--preview` 前。只需要單張重建時可省略兩個選項，確認後加 `--commit`。使用現成的 [站姿規則](../qa/pose-style.json) 可以跳過建色盤。
+2. `poses` 一次收 1 到 8 個不重複的 DOC@REV。只回傳各張版本、色數、眼睛候選數、缺色階的類別與分數。第二次加 `--commit` 會先預演全部，再逐張提交。中途失敗時檢查 `committed` 與 `list`，不要重送整批。各文件獨立復原，逾時的那一張須另查。
+3. 只針對有疑問的部位要求局部預覽。三欄為原圖、現況、候選。若要採用，移除 `--preview eye.png` 並加入 `--commit`。最後依新版本逐張 `deliver` 與 `save`。
+
+### 共用核心的 JSON
+
+```json
+{"op":"asset.repair","strategy":"series","width":80,"height":80,"maxColors":24,"line":{"width":1,"color":"#27162f"}}
+```
+
+- 先從透明背景、相近比例的全身像開始。可用 `line.width` 0、1、2 保留原邊或往內描邊。這和外加的 `sticker` 分開，後者另預留兩色。建議給定寬高，原生格線保護或無法估算時須指定尺寸。
+- 取回 `asset.series.style` 後，用 `style` 取代 `line`。它含版本、輪廓和各區色階。不要同時傳入 0.15 的頂層 `ramps`。每張重算遮罩，依頭髮、皮膚、眼睛、嘴部、服裝、配件、陰影、輪廓、背景分區，僅建立有像素的標籤。部位缺色階或色差過大時在整份共用色盤選近色。`missing` 只列缺少色階的類別。
+- 工作台和試用版都能固定、匯出與讀取規則。為了重現相同的配色，請重用同一份 JSON。試用版不開本機代理連線。
+
+```json
+{"op":"asset.repair","strategy":"patch","target":"eyes","method":"auto"}
+```
+
+`eyes` 包含單眼側臉。也可用 `left`、`right`、`mouth`、`face` 或以輸出座標的 `region` 取代 `target`。比較保留、整線、重新取樣、強化明暗及有定位時的結構修復。局部誤差包含原圖色差、邊緣明暗和變更代價。`ranks` 越低越好，`null` 表示整體評分下降或亮部保護未通過。改善不超過 0.05 時保留先前方案。有效系列分區會鎖定輪廓，局部改色受該區色票限制。遇到 `keep` 或 `changed: 0` 可直接略過提交。
+
+[看三個尺寸的實測與限制](../qa/POSE-REVIEW.md)
+
 ## 0.15　角色精修與局部修正
 
 新圖可先用 `character` 從原圖重建，再用 `patch` 修目前畫布。兩者都是 `asset.repair` 的策略，各自獨立提交和復原。已有手繪內容且只想改一小區時，直接用 patch。工作台於「像素重建」的取樣方案切換。Lite 可在「角色精修」之後追加一個區域，切回「不再修正」可復原該步。複製局部修正指令時只複製最後一步。

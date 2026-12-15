@@ -12,6 +12,12 @@
 - 保留不可變原圖、多文件獨立狀態及左右／上下／透明疊圖比對。
 - .bitdraw-runtime.json 是本機權杖，禁止輸出、提交或分享；服務只監聽 loopback。
 
+## 0.16 同角色的多張圖片
+
+- 只在新匯入或已授權重建的文件使用。先選眼睛、頭髮、衣服都清楚的一張。series DOC REV qa/pose-job.json --profile team.json --preview parts.png 預演並寫新檔。三欄為原圖、分區、成品。已有規則可略過取樣。
+- poses team.json doc-2@0 doc-3@0 預演，依 list 換成實際 ID 與版本。先檢查 eyes、missing，再對可疑文件用 series DOC REV team.json --preview check.png。整批確認後才加 --commit。遇到衝突先 list，已完成的文件不會自動回滾。
+- patch DOC REV eyes auto --preview eyes.png 只看眼部。側臉可只找到一眼。method 為 keep 或 changed 為 0 就停止。逐張確認、交付與存檔。不要把全部色票、像素和遮罩送到對話中。
+
 ## 0.15 角色精修
 
 - 新匯入的單人角色可用 character DOC REV qa/character-job.json --preview face.png。看過預演再用同版本 --commit。qa/style-job.json 另有換色範例。拿到 preview 才讀新圖，rows 依序為名稱、x、y、寬、高。

@@ -2,7 +2,7 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 const root=new URL('../',import.meta.url),out=new URL('.trial-site/',root);
-const files=new Set(['try.html','try.css','character.css','try.js','try-worker.js','examples/courier.png','examples/herbalist.png','examples/panda.png','examples/kettle.png','vendor/facefinder-LICENSE','LICENSE','.nojekyll']);
+const files=new Set(['try.html','try.css','character.css','try.js','try-worker.js','examples/poses.png','examples/courier.png','examples/herbalist.png','examples/panda.png','examples/kettle.png','vendor/facefinder-LICENSE','LICENSE','.nojekyll']);
 let bytes=0,gzip=0,lazyImages=0;
 for(const name of files){
   if(!/^((?:vendor|examples)\/)?[\w.-]+$/.test(name))throw Error('Unexpected path '+name);
