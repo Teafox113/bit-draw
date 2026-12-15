@@ -4,6 +4,18 @@ import {writeFile} from 'node:fs/promises';
 import {Engine,makeProject,composite} from '../dist/core.js';
 import assert from 'node:assert/strict';
 
+// Simulate an 8-bit premultiplied canvas round trip without replacing the
+// reference images from the raw PNG run. Both algorithms get the same RGBA.
+const canvas=process.argv.includes('--canvas');
+function canvasSource(source){
+  const pixels=source.pixels.slice();
+  for(let i=0;i<pixels.length;i+=4){
+    const a=pixels[i+3];
+    if(a===255)continue;
+    for(let j=i;j<i+3;j++)pixels[j]=a?Math.round(Math.round(pixels[j]*a/255)*255/a):0;
+  }
+  return {...source,pixels};
+}
 const side=396,width=side*3,height=side*2,board=Buffer.alloc(width*height*4);
 const sheets=Buffer.alloc(432*2*336*4);
 function show({width:w,height:h,pixels:p},col,row){
@@ -17,7 +29,7 @@ function show({width:w,height:h,pixels:p},col,row){
   }
 }
 for(const [row,name] of ['courier','herbalist'].entries()){
-  const src=await aiSource(name);
+  const raw=await aiSource(name),src=canvas?canvasSource(raw):raw;
   for(const size of [48,64,96,0]){
     const job={op:'asset.repair',strategy:'local',maxColors:24,...(size?{width:size,height:size}:{})};
     const run=c=>{
@@ -37,7 +49,7 @@ for(const [row,name] of ['courier','herbalist'].entries()){
     assert.ok(sheet.width===432&&sheet.height<=336);
     console.log([name,size||'auto',w,r.selected,r.ranks[r.selected],r.quality.score,r.colors,
       r.local.facePixels,r.local.ink,r.local.changed,Object.values(r.local.used).reduce((n,v)=>n+v,0)].join(' '));
-    if(size===64){
+    if(!canvas&&size===64){
       show(src,0,row);show({width:w,height:h,pixels:a},1,row);show({width:w,height:h,pixels:b},2,row);
       for(let y=0;y<sheet.height;y++){
         const srcY=y*432*4;
@@ -46,5 +58,5 @@ for(const [row,name] of ['courier','herbalist'].entries()){
     }
   }
 }
-await writeFile(new URL('../docs/readme/characters-v14.png',import.meta.url),png(width,height,board));
-await writeFile(new URL('../docs/readme/feedback-v14.png',import.meta.url),png(864,336,sheets));
+if(!canvas)await writeFile(new URL('../docs/readme/characters-v14.png',import.meta.url),png(width,height,board));
+if(!canvas)await writeFile(new URL('../docs/readme/feedback-v14.png',import.meta.url),png(864,336,sheets));
