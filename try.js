@@ -1,3 +1,4 @@
+import {controls,patches} from './character-controls.js';
 import {estimateGrid} from './adaptive-grid.js';
 import {detectGrid} from './grid-detect.js';
 import {botanical} from './botanical.js';
@@ -6,7 +7,8 @@ import {verifyPng} from './verify-png.js';
 const $=id=>document.getElementById(id);
 let source,serial=0,loading=false,blob,command,estimate,cancel;
 const labels={fixed:'固定',adaptive:'校準',detail:'細節',clean:'清理'};
-function processImage(cmd){
+const tools=controls(true);
+function processImage(cmd,patch){
   return new Promise((resolve,reject)=>{
     const worker=new Worker(new URL('./try-worker.js',import.meta.url),{type:'module'});
     cancel=()=>{worker.terminate();reject(Error('已取消'));};
@@ -15,7 +17,7 @@ function processImage(cmd){
       if(data.error)reject(Error(data.error));else resolve(data);
     };
     worker.onerror=()=>{worker.terminate();cancel=null;reject(Error('無法載入重建模組'));};
-    worker.postMessage({cmd,source});
+    worker.postMessage({cmd,source,patch});
   });
 }
 function showScores(r){
@@ -54,13 +56,19 @@ async function render(){
   if(limited&&!+$('colors').value)$('colors').value='24';
   const maxColors=+$('colors').value||undefined;
   const cmd={op:'asset.repair',version:1,maxColors,strategy:$('strategy').value};
-  $('localOptions').hidden=cmd.strategy!=='local';
-  if(cmd.strategy==='local')Object.assign(cmd,{features:$('features').checked,ink:$('ink').checked});
-  if(!target&&estimate&&cmd.strategy!=='local')Object.assign(cmd,{width:estimate.size[0],height:estimate.size[1]});
+  const character=cmd.strategy==='character',local=character||cmd.strategy==='local';
+  $('characterTools').hidden=!character||!limited;
+  $('litePatch').hidden=!character||!limited;
+  $('localOptions').hidden=!local;
+  tools.show();
+  if(local)Object.assign(cmd,{features:$('features').checked,ink:$('ink').checked});
+  if(!target&&estimate&&!local)Object.assign(cmd,{width:estimate.size[0],height:estimate.size[1]});
   if(target)Object.assign(cmd,{width:+$('w').value,height:+$('h').value,preset:$('preset').value,sticker:$('sticker').checked,margin:$('sticker').checked?1:0});
   status('重建與 PNG 驗收中…');
   try{
-    const p=await processImage(cmd);
+    if(character&&limited)Object.assign(cmd,tools.options());
+    const patch=character&&limited?tools.patch():undefined;
+    const p=await processImage(cmd,patch);
     if(job!==serial)return;
     const {pixels,result}=p;
     const verified=await verifyPng(p,pixels,{width:p.width,height:p.height,maxColors,margin:cmd.margin});
@@ -68,20 +76,24 @@ async function render(){
     if(!verified.report.pass)throw Error('PNG 驗收未通過 · '+verified.report.issues.join(', '));
     paint($('after'),p,pixels);
     $('outSize').textContent=p.width+' × '+p.height+' px';
-    showScores(result);
+    const final=p.corrected??result;
+    tools.show(result.character?.ramps);
+    showScores({...result,quality:final.quality});
     if(p.feedback){
       paint($('sheet'),p.feedback,p.feedback.pixels);
       $('feedback').hidden=false;
-      const rows=result.local.regions.map(r=>({face:'五官候選',ink:'描邊修補',check:'高色差區',center:'中心'})[r.name]);
+      $('feedbackLegend').textContent=(p.corrected?'原圖 ／ 修正前 ／ 修正後':result.character?'原圖 ／ 0.14 局部選優 ／ 0.15 角色精修':'原圖 ／ 整圖選優 ／ 局部修復')+'。只顯示主體圖層。';
+      const rows=(final.patch??result.local).regions.map(r=>final.patch?patches[r.name]:({face:'五官候選',ink:'描邊修補',check:'高色差區',center:'中心'})[r.name]);
       $('reviewNotes').textContent='由上到下 · '+rows.join(' ／ ');
     }
     const detail=result.mode==='estimated'?'估計格距 '+result.pitch+' px':target||cmd.width?'指定尺寸':result.mode==='native'?'原生尺寸':'每格 '+result.cell.join(' × ')+' px';
-    const note=result.local?.fallback==='rim'?'已撤回外緣補線 · ':result.local?.fallback==='global'?'保留整圖方案 · ':cmd.strategy==='local'&&!result.local?'保留原格線，略過局部修復 · ':'';
-    status(note+(result.local?'局部 '+result.quality.score+' 分 · 五官 '+result.local.features+' 區 · 補線 '+result.local.ink+' 格 · ':'')+detail+' · '+result.colors+' 色 · PNG 回讀一致'+(result.review?' · 建議看圖':'')+(result.fixes.some(f=>f.bodyBudget)?' · 已為輪廓重新縮色':''));
+    const note=p.corrected?'再修 '+final.patch.changed+' 格 · ':result.character?'眼口 '+result.character.details+' 格 · 整線 '+result.character.smoothed+' 格 · ':result.local?.fallback==='rim'?'已撤回外緣補線 · ':result.local?.fallback==='global'?'保留整圖方案 · ':local&&!result.local?'保留原格線，略過局部修復 · ':'';
+    status(note+(result.local?'局部 '+final.quality.score+' 分 · 五官 '+result.local.features+' 區 · 補線 '+result.local.ink+' 格 · ':'')+detail+' · '+final.colors+' 色 · PNG 回讀一致'+(result.review?' · 建議看圖':'')+(result.fixes.some(f=>f.bodyBudget)?' · 已為輪廓重新縮色':''));
     for(const {hex} of p.palette.slice(0,64)){
       const chip=document.createElement('b');chip.style.backgroundColor=hex;chip.title=hex;$('palette').append(chip);
     }
-    command=JSON.stringify(cmd);blob=verified.blob;
+    command=JSON.stringify(p.corrected?patch:cmd);blob=verified.blob;
+    $('copy').textContent=p.corrected?'複製局部修正指令':'複製代理指令';
     $('save').disabled=$('copy').disabled=false;
   }catch(e){if(job===serial)status(e.message,true);}
 }
@@ -90,7 +102,8 @@ function load(data,name,demo=false){
   const g=detectGrid(data);
   estimate=g.reason==='no-grid'?estimateGrid(data,true):null;
   const target=!estimate&&g.mode==='review'&&g.reason!=='empty';
-  $('strategy').value='local';
+  tools.reset();
+  $('strategy').value=estimate||target?'character':'local';
   $('name').textContent=name+(estimate?' · 估算 '+estimate.size.join(' × '):target?' · 格線不明，請確認指定尺寸':'');
   $('mode').value=target?'target':'grid';
   $('colors').value=demo?'16':estimate||target?'24':'0';
