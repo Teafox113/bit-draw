@@ -32,15 +32,17 @@ function pitch({pixels:p},length,lines,step,stride){
     const sum=bins[i]+.65*(bins[i-1]+bins[i+1]);
     if(sum>mass){mass=sum;best=i;}
   }
-  if(!best||total<80||mass/total<.115||bins[2]+bins[3]>mass*1.3)return null;
+  if(!best||total<80||mass/total<.095||bins[2]+bins[3]>mass*1.3)return null;
   let sum=0,count=0;
   for(let i=best-1;i<=best+1;i++){sum+=bins[i]*i;count+=bins[i];}
   return {pitch:sum/count,support:mass/total};
 }
-export function estimateGrid(s){
+export function estimateGrid(s,paired=false){
   const {width:w,height:h}=s;
   const x=pitch(s,w,h,4,w*4),y=pitch(s,h,w,w*4,4);
   if(!x||!y||Math.abs(x.pitch-y.pitch)>.23*Math.max(x.pitch,y.pitch))return null;
+  if(Math.min(x.support,y.support)<.115&&(!paired||Math.max(x.support,y.support)<.13||
+    Math.abs(x.pitch-y.pitch)>.07*Math.max(x.pitch,y.pitch)))return null;
   const unit=(x.pitch+y.pitch)/2,size=[Math.round(w/unit),Math.round(h/unit)];
   if(unit<4.5||Math.min(...size)<6||Math.max(...size)>1024)return null;
   return {size,pitch:+unit.toFixed(2),support:+Math.min(x.support,y.support).toFixed(3)};

@@ -38,6 +38,10 @@ README 展示圖片：`docs/readme/pixel-*.png` 沿用 Wikipe-tan full length �
 
 `docs/readme/grid-v12.png` 和 `docs/readme/colors-v12.png` 收錄 Kasuga 的 Wikipe-tan 臉部、指向前方及全身角色，Stefan van der Walt 的 Chelsea、NASA 太空人與 Rachel Michetti 的咖啡。各圖使用的素材依圖中內容而定。修改包含縮放、縮色、雙圈描邊、重新取樣與並排比較。兩張比較圖以 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 分享。原始檔的署名、來源和個別授權見 [第一組](qa/fixtures-mask2/sources.json)與[第二組](qa/fixtures-v11/sources.json)。線上 BOTANICAL-01 為專案內程式繪製的範例。
 
+## 0.14 AI 角色圖與局部比對
+
+[信使](dist/examples/courier.png)和[藥師](dist/examples/herbalist.png)由本專案於 2026-12-15 使用 OpenAI ImageGen 依文字描述產生。試用版按需讀取相同 PNG。[前後比較](docs/readme/characters-v14.png)及[局部回饋](docs/readme/feedback-v14.png)由 BIT DRAW 重建、放大和排版，詳見[測試紀錄](qa/CHARACTER-REVIEW.md)。MIT 程式碼授權不作為 AI 圖片獨占權利的聲明。
+
 ## 0.13 AI 測試原圖與比較圖
 
 [小熊貓](dist/examples/panda.png)及[茶壺小屋](dist/examples/kettle.png)為本專案於 2026-12-15 使用 OpenAI ImageGen 依文字描述產生的測試 PNG。線上版按需載入相同檔案。[前後圖](docs/readme/grid-v13.png)與[四方案圖](docs/readme/methods-v13.png)由本專案縮色、重建、放大展示及排版。這些圖片的來源與測試方法見 [0.13 驗證紀錄](qa/AI-REVIEW.md)。MIT 程式碼授權不作為 AI 圖片獨占權利的聲明。

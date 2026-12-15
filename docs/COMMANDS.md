@@ -17,6 +17,39 @@ node agent.mjs SESSION source DOC source-preview.png
 
 `SESSION`、`DOC` 與 revision 必須使用實際回傳值。每個瀏覽器分頁各自連線，頁面內可有多份文件。`inspect` 只回傳尺寸、圖層、色盤、版本等摘要，不回傳原圖、模型或完整遮罩。
 
+## 0.14　角色局部選優與視覺回饋
+
+先確認連線及文件。匯入後用新的文件 ID 和 revision 取代 DOC 與 REV。
+
+```sh
+node agent.mjs SESSION import dist/examples/courier.png --brief
+node agent.mjs SESSION local DOC REV qa/character-job.json --preview crops.png
+```
+
+省略 `--preview crops.png` 即可只拿摘要。核對圖像或摘要後，以相同版本提交，用回傳的 NEW_REV 交付。
+
+```sh
+node agent.mjs SESSION local DOC REV qa/character-job.json --commit
+node agent.mjs SESSION deliver DOC NEW_REV qa/character-job.json output.png
+node agent.mjs SESSION save DOC character.bitdraw.json
+```
+
+[範例設定](../qa/character-job.json)僅含驗收可接受的寬高與色數。含策略或開關的自訂設定需另備驗收檔。核心命令範例如下。
+
+```json
+{"op":"asset.repair","version":1,"strategy":"local","width":64,"height":64,"maxColors":24,"features":true,"ink":true}
+```
+
+- 工作台「像素重建」和 Lite「重建方案」皆可切換局部選優。預演與提交使用同一核心。從原圖重建會取代目前單層內容。多層、多幀或圖層不透明度低於 100% 時停止。先保存已有編輯。
+- 自動模式省略寬高。原生或規則格走固定方案，CLI 回覆 `native:true`，不建立縮圖。對非規則格，若兩軸的格距相近且至少一軸證據充足，允許另一軸略弱。證據仍不足時指定寬高。指定或估算尺寸預設 24 色，最多 262144 格。
+- `local` 先執行整圖四方案選優，再以區塊的色差、明暗變化與相鄰接縫決定取樣。各方案套用同一色盤及透明輪廓。五官優先處理，必要時合併近似色以騰出色票。整體分數下降時先嘗試撤回外緣補線，仍較低則回到整圖結果。
+- `features` 和 `ink` 僅供 local，預設皆開。前者以眼部反光、暗部和膚色估算一對眼睛和嘴。後者根據原圖深色筆畫補短缺口與內側輪廓，跳過五官候選區及透明格。可分別關閉，兩者都關閉仍做分區取樣。雙圈貼紙另外使用 `sticker`。
+- CLI 的 `base` 是整圖方案，`score` 是最終主體分數，`tiles` 記錄各候選被採用的區塊數。`features` 是候選區數，`ink` 是補線數，`changed` 是相對整圖方案改色的格數，含色票合併。`fallback` 若為 `rim` 表示撤回外緣補線，`global` 表示保留整圖。局部結果標記 `review:true`。
+- `--preview` 僅供預演。只有回傳 `preview` 時才讀取新檔。每行依序為原圖、整圖方案和修復後的主體，不含貼紙層。依 `rows` 讀取五官候選 face、補線集中處 ink、高色差區 check，缺乏候選時顯示中心 center。每行 432 × 112，最多三行。圖片不寫入專案，CLI 不列印像素或 Base64。
+- 直接用 `document.apply` 時，單筆 local 預演可帶 `dryRun:true` 和 `visual:true` 取得 PNG。區域座標在 `asset.local.regions`，以輸出格為單位。完整候選分數在 `asset.ranks`，最終主體分數在 `asset.quality`。修改要帶 expectedRevision，衝突時先 inspect。
+
+[兩張 AI 角色圖的八組實測與限制](../qa/CHARACTER-REVIEW.md)
+
 ## 0.13　非規則格線、評分與選優
 
 已用 `node agent.mjs sessions` 選定連線後，可讓代理只讀必要數字。
@@ -47,7 +80,7 @@ node agent.mjs SESSION audit DOC
 
 **方案**　省略 strategy 保留 0.12 行為。fixed 使用固定格線，adaptive 逐列與逐欄把取樣邊界向鄰近的強色差移動，最大位移為名義格距的 40%。每格用 5 × 5 個內部樣點聚合近色。detail 讓窄筆畫及亮點有更多機會留下。clean 修正部分單格突起並用 refined 色群校正。best 依序比較上述四種。preset 控制固定方案的取樣，其他三種使用各自的局部色群。
 
-**尺寸**　使用者指定寬高時一律優先。自動尺寸遇到原生圖或已知整數格，只執行 fixed，不重複縮放。一般格線辨識失敗時，best、adaptive、detail、clean 才根據橫縱相鄰色塊的距離嘗試估算，預設 24 色。半格裁斷、空圖、間距證據不足時停止，手動指定尺寸再試。原本已是低色數二值透明的圖可能判為原生，若要強制重採樣請指定寬高。局部校準與四方案選優最多 262144 格，較大輸出可選 fixed。
+**尺寸**　使用者指定寬高時一律優先。自動尺寸遇到原生圖或已知整數格，只執行 fixed，不重複縮放。一般格線辨識失敗時，local、best、adaptive、detail、clean 才根據橫縱相鄰色塊的距離嘗試估算，預設 24 色。半格裁斷、空圖、間距證據不足時停止，手動指定尺寸再試。原本已是低色數二值透明的圖可能判為原生，若要強制重採樣請指定寬高。局部校準與四方案選優最多 262144 格，較大輸出可選 fixed。
 
 **決策**　每個候選從同一份原圖取樣。合成後先檢查留白、色數、透明度和尺寸，未通過的候選不參與排序。零個合格就整批拒絕。同分時依 fixed、adaptive、detail、clean 排序。估算尺寸、最高分低於 75、或前兩名差距小於 1 分會標示 review。這是看圖提示，仍需用原版本明確提交。只有勝出方案會寫入文件，整批一次復原。[評分公式與實圖結果](../qa/AI-REVIEW.md)
 

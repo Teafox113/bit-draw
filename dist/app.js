@@ -447,7 +447,7 @@ async function agentRequest(request){
   const pending=d.view.gridValues&&gridKeys.some(k=>String(p.grid[k])!==String(d.view.gridValues[k]));
   if(request.action==='document.grid'){
     const g=detectGrid(p.source);
-    const estimate=g.reason==='no-grid'?estimateGrid(p.source):null;
+    const estimate=g.reason==='no-grid'?estimateGrid(p.source,true):null;
     return {id:d.id,revision:d.revision,...g,...(estimate?{estimate}:{})};
   }
   if(request.action==='document.score'){
@@ -478,12 +478,22 @@ async function agentRequest(request){
   if(request.action==='document.readRegion')return {ok:true,...documents.readRegion(d.id,request.region,request.layerId)};
   if(request.action==='document.palette')return {ok:true,id:d.id,revision:d.revision,...analyzeSource(p.source,request.count??16)};
   if(request.action==='document.apply'){
+    if(request.visual!==undefined && (request.visual!==true||request.dryRun!==true||
+        request.commands?.length!==1||request.commands[0]?.op!=='asset.repair'||request.commands[0]?.strategy!=='local'))
+      throw Error('局部圖僅限單筆 local 預演');
     if(!Number.isInteger(request.expectedRevision))throw Error('修改必須指定 expectedRevision');
     if(request.dryRun!==undefined&&typeof request.dryRun!=='boolean')throw Error('dryRun 必須為布林值');
     if(pending)throw Error('此文件有尚未套用的格線欄位，請先在介面重建或儲存');
     if(request.expectedRevision!==d.revision)throw Error('版本衝突，請重新 inspect');
     const heavy=Array.isArray(request.commands)&&request.commands.some(c=>['asset.repair','mask.refine','image.cleanIslands','outline.sticker','image.pixelize','image.pipeline','image.finish','image.autoFocus','image.cutout','rebuild'].includes(c?.op))&&!request.commands.some(c=>['undo','redo'].includes(c?.op));let result;
-    if(heavy){message('背景運算中，可繼續檢視；文件變動將捨棄過期結果。');const revision=d.revision,job=await tasks.run('apply',p,{documentId:d.id,revision,commands:request.commands});captureDocument();if(d.id===documents.activeId&&(stroke||selectStart)||d.view.gridValues&&gridKeys.some(k=>String(d.engine.project.grid[k])!==String(d.view.gridValues[k])))throw Error('背景運算期間筆畫或格線正在變動，結果已捨棄');result=commitTask(documents,d.id,revision,job.result.project,job.result.summary,request.dryRun===true);result.workerMs=job.workerMs;}else result=documents.apply(d.id,request.commands,{expectedRevision:request.expectedRevision,dryRun:request.dryRun===true});
+    if(heavy){message('背景運算中，可繼續檢視；文件變動將捨棄過期結果。');const revision=d.revision,job=await tasks.run('apply',p,{documentId:d.id,revision,commands:request.commands,visual:request.visual});captureDocument();if(d.id===documents.activeId&&(stroke||selectStart)||d.view.gridValues&&gridKeys.some(k=>String(d.engine.project.grid[k])!==String(d.view.gridValues[k])))throw Error('背景運算期間筆畫或格線正在變動，結果已捨棄');result=commitTask(documents,d.id,revision,job.result.project,job.result.summary,request.dryRun===true);result.workerMs=job.workerMs;
+      if(request.visual&&job.result.feedback){
+        const {width,height,pixels}=job.result.feedback,canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=height;
+        canvas.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0);
+        Object.assign(result,{width,height,png:canvas.toDataURL('image/png').split(',')[1]});
+      }
+    }else result=documents.apply(d.id,request.commands,{expectedRevision:request.expectedRevision,dryRun:request.dryRun===true});
     if(request.dryRun&&result.asset)message('預演完成，尚未修改文件。');
     if(!request.dryRun){d.view.selection=null;delete d.view.gridValues;if(d.id===documents.activeId){dirty=d.dirty;selection=null;studio?.invalidate();selectedSwatch=-1;syncGrid();renderAll();}else renderTabs();message(`代理已修改 ${d.engine.project.name} · r${d.revision} · ${result.changes.pixels} 個合成像素`);}
     return result;
@@ -508,7 +518,7 @@ $('documentRename').onclick=()=>{$('renameDocumentName').value=engine.project.na
 $('renameDocumentForm').onsubmit=e=>{e.preventDefault();attempt(()=>{execute({op:'project.rename',name:$('renameDocumentName').value});$('renameDocumentDialog').close();});};
 $('discardDocument').onclick=()=>attempt(()=>{const id=closingDocumentId;$('closeDocumentDialog').close();closingDocumentId=null;if(id)closeDocument(id);});
 window.bitdraw = Object.freeze({
-  version: '0.13.0',
+  version: '0.14.0',
   getState: () => structuredClone(engine.project),
   dispatch: command => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands:[command]}),
   batch: commands => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands}),

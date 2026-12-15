@@ -12,6 +12,11 @@
 - 保留不可變原圖、多文件獨立狀態及左右／上下／透明疊圖比對。
 - .bitdraw-runtime.json 是本機權杖，禁止輸出、提交或分享；服務只監聽 loopback。
 
+## 0.14 角色修復
+
+- 單人動漫角色可用 local DOC REV [job.json] 預演。預設只看摘要。需要看圖才加 --preview crops.png，依回覆 preview 和 rows 讀取原圖、整圖、局部三欄，沒有 preview 就不要讀舊檔。眼睛、嘴和補線仍需核對。features 是候選區數。
+- 使用 qa/character-job.json 可固定 64 × 64、24 色。確認後用相同參數移除 --preview 和檔名，改加 --commit。新 revision 交給 deliver，另用 save 保存。自訂 features 或 ink 時另備驗收檔。npm run review:characters 可重跑兩張角色圖。
+
 ## 0.13 代理選優
 
 - 已確認連線後，import FILE --brief 只讀 ID、版本和原圖尺寸。best DOC REV [job.json] 預演，檢查 selected、ranks、review 和尺寸，確認後用同一版加 --commit。不要把未經授權的既有單層編輯覆寫。多層或局部編輯後用 score DOC [LAYER] 重算主體評分，audit 或 deliver 驗收合成 PNG。

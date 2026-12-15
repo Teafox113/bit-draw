@@ -1,6 +1,6 @@
 {
   "name": "bit-draw",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,7 @@
     "cli": "node cli.mjs",
     "setup:anime": "node scripts/setup-models.mjs --anime",
     "test:images": "node qa/verify-v11.mjs",
+    "review:characters": "node qa/review-v14.mjs",
     "review:ai": "node qa/review-v13.mjs",
     "review:grid": "node qa/review-v12.mjs",
     "build:trial": "node scripts/build-trial.mjs",

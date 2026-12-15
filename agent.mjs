@@ -7,12 +7,12 @@ async function readJson(file){if((await stat(file)).size>160*1024*1024)throw Err
 async function main(){
   if(args[0]==='normalize'){if(!args[1]||!args[2])throw Error('需輸入與輸出 JSON 路徑');const input=await readJson(args[1]),batch=Array.isArray(input)?input:[input];if(!batch.length||batch.length>1000)throw Error('需 1–1000 筆指令');const normalized=batch.map(normalizeCommand);await writeFile(args[2],JSON.stringify(Array.isArray(input)?normalized:normalized[0],null,2));console.log(JSON.stringify({ok:true,output:args[2],commands:normalized.length}));return;}
   if(args[0]==='schema'){console.log(JSON.stringify(commandSchema(args[1],args[2]===undefined?1:Number(args[2]))));return;}
-  if(args[0]==='help'){console.log(JSON.stringify({usage:'node agent.mjs schema [OP [VERSION]] | normalize input.json output.json | sessions | SESSION list | SESSION inspect DOC | SESSION grid DOC | SESSION score DOC [LAYER] | SESSION best DOC REV [options.json] [--commit] | SESSION audit DOC [goal.json] | SESSION deliver DOC REV goal.json output.png | SESSION repair DOC REV [options.json] [--commit] | SESSION focus DOC options.json | SESSION regions DOC [options.json] | SESSION labels DOC | SESSION segment-plan DOC options.json | SESSION atlas DOC output.png | SESSION rules | SESSION rule ID [output.json] | SESSION rule-save rules.json | SESSION rule-run run.json | SESSION pixel-plan DOC [options.json] | SESSION source DOC output.png | SESSION recipes | SESSION recipe ID [output.json] | SESSION recipe-save recipe.json | SESSION run request.json | SESSION backups | SESSION backup | SESSION restore BACKUP_ID | SESSION apply request.json | SESSION request request.json [outputPath] | SESSION open project.json | SESSION import image.png [--brief] | SESSION save DOC output.json | SESSION export DOC output.png',...capabilities()}));return;}
+  if(args[0]==='help'){console.log(JSON.stringify({usage:'node agent.mjs schema [OP [VERSION]] | normalize input.json output.json | sessions | SESSION list | SESSION inspect DOC | SESSION grid DOC | SESSION score DOC [LAYER] | SESSION local DOC REV [options.json] [--preview crops.png | --commit] | SESSION best DOC REV [options.json] [--commit] | SESSION audit DOC [goal.json] | SESSION deliver DOC REV goal.json output.png | SESSION repair DOC REV [options.json] [--commit] | SESSION focus DOC options.json | SESSION regions DOC [options.json] | SESSION labels DOC | SESSION segment-plan DOC options.json | SESSION atlas DOC output.png | SESSION rules | SESSION rule ID [output.json] | SESSION rule-save rules.json | SESSION rule-run run.json | SESSION pixel-plan DOC [options.json] | SESSION source DOC output.png | SESSION recipes | SESSION recipe ID [output.json] | SESSION recipe-save recipe.json | SESSION run request.json | SESSION backups | SESSION backup | SESSION restore BACKUP_ID | SESSION apply request.json | SESSION request request.json [outputPath] | SESSION open project.json | SESSION import image.png [--brief] | SESSION save DOC output.json | SESSION export DOC output.png',...capabilities()}));return;}
   const runtime=JSON.parse(await readFile(new URL('./.bitdraw-runtime.json',import.meta.url),'utf8'));
   const call=async(route,data)=>{const res=await fetch(runtime.url+'/api/'+route,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+runtime.token,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const result=await res.json();if(!res.ok||result.ok===false){const e=Error(result.error||'Request failed');e.uncertain=result.uncertain;throw e;}return result;};
   if(args[0]==='sessions'){console.log(JSON.stringify(await call('sessions')));return;}
   const [sessionId,action,arg]=args;
-  let output=args[3];
+  let output=args[3],previewPath;
   if(!sessionId||!action)throw Error('Usage: node agent.mjs sessions | <sessionId> <list|inspect|apply|request|open|save|export> [documentId or request.json or project.json] [outputPath]');
   let request;
   if(action==='list')request={action:'documents.list'};
@@ -40,17 +40,21 @@ async function main(){
     output=args[5];
   }
   else if(action==='score')request={action:'document.score',documentId:arg,layerId:output};
-  else if(action==='repair'||action==='best'){
+  else if(['repair','best','local'].includes(action)){
     const tail=args.slice(4),commit=tail.at(-1)==='--commit';
     if(commit)tail.pop();
+    if(action==='local'&&tail.at(-2)==='--preview'){
+      previewPath=tail.pop();tail.pop();
+      if(commit||!previewPath.toLowerCase().endsWith('.png'))throw Error('Preview only, specify a PNG path');
+    }
     if(!/^\d+$/.test(output)||tail.length>1)throw Error('repair DOC REV [options.json] [--commit]');
     const options=tail.length?await readJson(tail[0]):{};
     if(!options||typeof options!=='object'||Array.isArray(options)||options.op&&options.op!=='asset.repair')throw Error('Expected asset.repair options');
-    if(action==='best'){
-      if(options.strategy!==undefined&&options.strategy!=='best')throw Error('best requires strategy best');
-      options.strategy='best';
+    if(action==='best'||action==='local'){
+      if(options.strategy!==undefined&&options.strategy!==action)throw Error('Conflicting strategy');
+      options.strategy=action;
     }
-    request={action:'document.apply',documentId:arg,expectedRevision:Number(output),dryRun:!commit,commands:[normalizeCommand({...options,op:'asset.repair'})]};
+    request={action:'document.apply',documentId:arg,expectedRevision:Number(output),dryRun:!commit,visual:previewPath?true:undefined,commands:[normalizeCommand({...options,op:'asset.repair'})]};
   }
   else if(action==='grid')request={action:'document.grid',documentId:arg};
   else if(action==='audit')request={action:'document.audit',documentId:arg,goal:output?await readJson(output):{}};
@@ -64,6 +68,12 @@ async function main(){
   if(action==='import'&&output==='--brief'){
     const {id,revision,source}=result;
     console.log(JSON.stringify({id,revision,size:[source.width,source.height]}));
+  }else if(action==='local'){
+    const {revision,dryRun,asset:{pass,size,colors,selected,quality,local,review}}=result;
+    if(result.png&&previewPath)await writeFile(previewPath,Buffer.from(result.png,'base64'));
+    console.log(JSON.stringify({revision,dryRun,pass,size,colors,base:selected,score:quality.score,
+      ...(local?{features:local.features,ink:local.ink,changed:local.changed,tiles:local.used,fallback:local.fallback}:{native:true}),
+      ...(result.png?{preview:previewPath,rows:local.regions.map(r=>r.name)}:{}),review}));
   }else if(action==='best'){
     const {revision,dryRun,asset:{pass,size,colors,selected,ranks,review}}=result;
     console.log(JSON.stringify({revision,dryRun,pass,size,colors,selected,ranks,review}));

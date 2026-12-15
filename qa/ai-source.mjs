@@ -2,8 +2,10 @@ import {readFile} from 'node:fs/promises';
 import {inflateSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 
-// Minimal decoder limited to the two pinned, non-interlaced 8-bit test originals.
-const ids={panda:'5d46e634ccd60fad7fc7a6d69e0e2910bc490fdc122de73b6b8d543985cc004c',
+// Minimal decoder limited to the pinned, non-interlaced 8-bit test originals.
+const ids={courier:'6ff9f1db8cdb2ea663ef4add15f6b4159633e88677f155842fba495630a750bd',
+  herbalist:'9741a72bd0b2945a20086b200d3f24d4bbed675b089f776f6dbb2273d0a6439c',
+  panda:'5d46e634ccd60fad7fc7a6d69e0e2910bc490fdc122de73b6b8d543985cc004c',
   kettle:'d8b12ba599e1b345a5f364369bedb98b373fecd2e91d858ffafe2b31d2911226'};
 export async function aiSource(name){
   if(!Object.hasOwn(ids,name))throw Error('Unknown fixture');

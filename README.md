@@ -1,20 +1,20 @@
 # BIT DRAW
 
-**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/AI-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
+**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/CHARACTER-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
 
-Recover uneven pixel grids in AI artwork. Compare four sampling methods in your browser, or rank candidates with one JSON command and verify the PNG before export.
+Turn AI pixel art into editable sprites. BIT DRAW compares four samplers, restores small character details and checks the exported PNG. Runs in your browser.
 
-**[試試 0.13 的自動選優](https://teafox113.github.io/bit-draw/)**　點「AI 小熊貓」或「AI 茶壺」，切換固定格線、局部校準、細節優先和輪廓清理。也可以拖入自己的圖片。所有取樣都在瀏覽器裡執行。
+**[試用 0.14](https://teafox113.github.io/bit-draw/)**　點「AI 信使」或「AI 藥師」，在「重建方案」切換整圖選優和局部選優。往下看局部比對，就能檢查眼睛、嘴角和斷線。也可以拖入自己的圖片。
 
-### 當 AI 畫出的格子忽寬忽窄
+### 縮到 64 × 64，眼睛還留得住顏色嗎？
 
-**左側是 AI 生成原圖，中間是 0.12 固定取樣，右側是 0.13 自動選優。** 同一列使用相同輸出尺寸與 24 色上限。可以看小熊貓下巴與圍巾的交界，以及茶壺的窗格。
+**左欄是 AI 生成原圖，中間是 0.13 整圖選優，右欄是 0.14 局部選優。** 兩版都限制在 24 色以內，下圖放大顯示。
 
-![AI 小熊貓與茶壺，原圖、固定取樣與自動選優](docs/readme/grid-v13.png)
+![信使半身像與藥師全身像，依序為原圖、整圖選優與局部選優](docs/readme/characters-v14.png)
 
-兩張圖都選到輪廓清理，分差都不到 1 分。茶壺的窗格較整齊，透明輪廓也有細微位移。分數只用來排序，喜歡哪一種仍由你決定。
+看信使的眼睛和嘴。新版從原圖找回青綠和珊瑚紅，為它們讓出色票。全身像的五官只占幾格，藥師的表情仍不夠清楚。需要辨認表情時，建議先試 96 × 96。
 
-[看四方案、評分與原檔](qa/AI-REVIEW.md) · [原生保護與六張舊版實測](qa/GRID-REVIEW.md) · [素材與授權](ASSET_LICENSES.md)
+[看局部放大與八組測試](qa/CHARACTER-REVIEW.md) · [非規則格線與四種取樣](qa/AI-REVIEW.md) · [原生保護](qa/GRID-REVIEW.md) · [素材與授權](ASSET_LICENSES.md)
 
 | 想做的事 | 開始方式 |
 |---|---|
@@ -50,6 +50,7 @@ BIT DRAW 想把這段工作做完整：**匯入 → 校準或縮小 → 每格�
 |---|---|
 | 圖片匯入與比對 | 匯入 PNG、JPG、WebP；保留原圖；左右、上下及透明疊圖比對 |
 | 像素重建 | 格線校準、每格單色取樣、指定原生寬高、裁切與留白；可從空白畫布繪製 |
+| 角色修復 | 比較四種取樣，分區選優，保留眼口顏色、修補斷線，顯示局部前後比對 |
 | 繪圖與文件 | 鉛筆、橡皮擦、填色、選區；多文件分頁、最多 16 個圖層、復原與重做 |
 | 色彩與色盤 | 原圖色盤分析、工作色盤、混色、替換、縮色；12 組預設色盤及 HSV／RGB／HEX 自訂 |
 | 主體與細節 | 通用／動漫去背、五官保護、雜點清理；辨識與清理結果需預覽確認 |
@@ -142,13 +143,23 @@ npm run setup:anime
 
 ## 給 Codex／Claude 使用
 
-工作台與代理使用同一個繪圖核心。0.13 可用一筆指令比較四種取樣並選出通過驗收的最高分候選。
+工作台與代理共用同一個繪圖核心。用 `local` 預演，預設只看摘要。加上 `--preview` 才會另存一張最多三行的局部比對圖，方便代理直接檢查。
 
-```json
-{"op":"asset.repair","strategy":"best"}
+```sh
+node agent.mjs sessions
+node agent.mjs SESSION list
+node agent.mjs SESSION import dist/examples/courier.png --brief
+node agent.mjs SESSION local DOC REV qa/character-job.json --preview crops.png
 ```
 
-先用 `node agent.mjs sessions` 確認 SESSION，再用 `node agent.mjs SESSION import dist/examples/panda.png --brief` 取得文件 ID 和版本。執行 `node agent.mjs SESSION best DOC REV` 預演，核對後用相同指令加上 `--commit`。回覆只包含摘要，需要分項再用 `score DOC`。[完整範例](docs/COMMANDS.md)
+用連線 ID 取代 `SESSION`，匯入後用回傳的文件 ID 和版本取代 `DOC` 和 `REV`。看過縮圖後，沿用原版本提交，再以提交回傳的 `NEW_REV` 驗收並輸出。
+
+```sh
+node agent.mjs SESSION local DOC REV qa/character-job.json --commit
+node agent.mjs SESSION deliver DOC NEW_REV qa/character-job.json output.png
+```
+
+[工作設定](qa/character-job.json)只包含尺寸與色數，可直接用於驗收。需要自動估算尺寸時，預演與提交都省略設定檔。仍可用 `best` 選出一張完整候選。[指令、回傳欄位與限制](docs/COMMANDS.md)
 
 ### 指定尺寸與貼紙交付
 
@@ -217,6 +228,7 @@ node agent.mjs SESSION save DOC sticker.bitdraw.json
 ```sh
 npm test
 npm run review:ai
+npm run review:characters
 npm run review:grid
 npm run build:trial
 npm run test:images
@@ -224,7 +236,7 @@ npm run test:images
 
 `npm test` 不需要模型，包含本機 HTTP 測試；`test:images` 需要先備妥通用與動漫模型，使用倉庫內的授權圖片產生比較結果。
 
-0.13 可用 `npm run review:ai` 重跑 [AI 圖片實測](qa/AI-REVIEW.md)，不需要額外模型。0.12 的格線與成品驗證可用 `npm run review:grid` 重跑，詳見[實測紀錄](qa/GRID-REVIEW.md)。`npm run build:trial` 將線上試用所需的靜態檔案輸出到 `.trial-site/`。
+0.14 的[角色測試](qa/CHARACTER-REVIEW.md)可用 `npm run review:characters` 重跑。0.13 可用 `npm run review:ai` 重跑 [AI 圖片實測](qa/AI-REVIEW.md)，不需要額外模型。0.12 的格線與成品驗證可用 `npm run review:grid` 重跑，詳見[實測紀錄](qa/GRID-REVIEW.md)。`npm run build:trial` 將線上試用所需的靜態檔案輸出到 `.trial-site/`。
 
 <details>
 <summary>重新產生比較頁</summary>
