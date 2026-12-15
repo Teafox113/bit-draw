@@ -6,7 +6,7 @@ import path from 'node:path';
 const root = path.resolve(fileURLToPath(new URL('./dist/', import.meta.url)));
 const port = Number(process.env.BIT_DRAW_PORT || 4173);
 const bridge=createBridge({port});
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.wasm':'application/wasm', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const mime = { '.png':'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.wasm':'application/wasm', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const server=http.createServer(async (req, res) => {
   try {
     if(await bridge.handle(req,res))return;

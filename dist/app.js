@@ -1,9 +1,11 @@
+import {scoreProject} from './quality.js';
+import {estimateGrid} from './adaptive-grid.js';
 import {gridText,initAssetPanel} from './asset-panel.js';
 import {botanical} from './botanical.js';
 import {detectGrid,gridSettings} from './grid-detect.js';
 import {verifyPng} from './verify-png.js';
 import {commandSchema} from './command-contracts.js';
-import { Engine, makeProject, activePixels, composite, validateGrid, toHex, parseColor, MAX_SOURCE_PIXELS } from './core.js';
+import { reconstruct, Engine, makeProject, activePixels, composite, validateGrid, toHex, parseColor, MAX_SOURCE_PIXELS } from './core.js';
 import {samplingLayout} from './sampling.js';
 import {TaskClient,commitTask} from './task-client.js';
 import {legacyProject} from './project-codec.js';
@@ -443,7 +445,16 @@ async function agentRequest(request){
     if(v.compareMode!==undefined&&!['horizontal','vertical','overlay','off'].includes(v.compareMode))throw Error('比對模式無效');if(v.overlayOpacity!==undefined&&(!Number.isInteger(v.overlayOpacity)||v.overlayOpacity<0||v.overlayOpacity>100))throw Error('透明度需為 0–100');if(v.syncViews!==undefined&&typeof v.syncViews!=='boolean')throw Error('syncViews 需為布林值');Object.assign(d.view,v);if(d.id===documents.activeId){if(v.compareMode!==undefined)$('compareMode').value=v.compareMode;if(v.overlayOpacity!==undefined)$('overlayOpacity').value=v.overlayOpacity;if(v.syncViews!==undefined)$('syncViews').checked=v.syncViews;updateCompare();}return {ok:true,id:d.id,view:{compareMode:d.view.compareMode,overlayOpacity:Number(d.view.overlayOpacity),syncViews:d.view.syncViews}};
   }
   const pending=d.view.gridValues&&gridKeys.some(k=>String(p.grid[k])!==String(d.view.gridValues[k]));
-  if(request.action==='document.grid')return {id:d.id,revision:d.revision,...detectGrid(p.source)};
+  if(request.action==='document.grid'){
+    const g=detectGrid(p.source);
+    const estimate=g.reason==='no-grid'?estimateGrid(p.source):null;
+    return {id:d.id,revision:d.revision,...g,...(estimate?{estimate}:{})};
+  }
+  if(request.action==='document.score'){
+    if(request.expectedRevision!==undefined&&request.expectedRevision!==d.revision)throw Error('版本衝突');
+    const layerId=request.layerId??p.activeLayerId;
+    return {id:d.id,revision:d.revision,layerId,...scoreProject(p,reconstruct,layerId)};
+  }
   if(request.action==='document.audit'||request.action==='document.deliver'){
     const deliver=request.action==='document.deliver';
     if(deliver&&!Number.isInteger(request.expectedRevision)) throw Error('交付必須指定 expectedRevision');
@@ -497,7 +508,7 @@ $('documentRename').onclick=()=>{$('renameDocumentName').value=engine.project.na
 $('renameDocumentForm').onsubmit=e=>{e.preventDefault();attempt(()=>{execute({op:'project.rename',name:$('renameDocumentName').value});$('renameDocumentDialog').close();});};
 $('discardDocument').onclick=()=>attempt(()=>{const id=closingDocumentId;$('closeDocumentDialog').close();closingDocumentId=null;if(id)closeDocument(id);});
 window.bitdraw = Object.freeze({
-  version: '0.12.0',
+  version: '0.13.0',
   getState: () => structuredClone(engine.project),
   dispatch: command => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands:[command]}),
   batch: commands => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands}),

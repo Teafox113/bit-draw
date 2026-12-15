@@ -1,18 +1,20 @@
 # BIT DRAW
 
-**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/GRID-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
+**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/AI-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
 
-Recover integer pixel grids, preserve native sprites and export palette-limited PNGs. Try the browser demo without uploading an image, or run the full editor locally and control it with JSON.
+Recover uneven pixel grids in AI artwork. Compare four sampling methods in your browser, or rank candidates with one JSON command and verify the PNG before export.
 
-**把放大的像素圖還原到原生尺寸，也能把照片或插畫做成指定大小的貼圖。** 0.12 會檢查合成後的色數，連雙圈描邊一起算。試用版免安裝，拖入圖片就能比對、下載 PNG 或複製指令。
+**[試試 0.13 的自動選優](https://teafox113.github.io/bit-draw/)**　點「AI 小熊貓」或「AI 茶壺」，切換固定格線、局部校準、細節優先和輪廓清理。也可以拖入自己的圖片。所有取樣都在瀏覽器裡執行。
 
-### 同一張 96 × 74 圖，放大後能還原嗎？
+### 當 AI 畫出的格子忽寬忽窄
 
-**左欄為原生參考圖，中欄為舊版預設的 48 × 37，右欄為新版自動還原的 96 × 74。** 後兩欄使用同一份 4 倍放大輸入。看第一列的眼睛和第二列的手指，就能看出多縮一次的差異。
+**左側是 AI 生成原圖，中間是 0.12 固定取樣，右側是 0.13 自動選優。** 同一列使用相同輸出尺寸與 24 色上限。可以看小熊貓下巴與圍巾的交界，以及茶壺的窗格。
 
-![原生參考圖、舊版預設與新版格線辨識對照](docs/readme/grid-v12.png)
+![AI 小熊貓與茶壺，原圖、固定取樣與自動選優](docs/readme/grid-v13.png)
 
-[查看六張原圖、修正前後與驗收數字](qa/GRID-REVIEW.md) · [圖片授權與署名](ASSET_LICENSES.md)
+兩張圖都選到輪廓清理，分差都不到 1 分。茶壺的窗格較整齊，透明輪廓也有細微位移。分數只用來排序，喜歡哪一種仍由你決定。
+
+[看四方案、評分與原檔](qa/AI-REVIEW.md) · [原生保護與六張舊版實測](qa/GRID-REVIEW.md) · [素材與授權](ASSET_LICENSES.md)
 
 | 想做的事 | 開始方式 |
 |---|---|
@@ -21,7 +23,7 @@ Recover integer pixel grids, preserve native sprites and export palette-limited 
 | 修頭髮、換配色、保留圖層 | [啟動完整工作台](#quick-start)，使用局部遮罩、區域配色、圖層、備份與專案檔 |
 | 讓代理批次處理 | [使用本機 CLI](#agents)，預演後確認版本，再驗收並寫出 PNG |
 
-試用版只在瀏覽器內處理圖片。完整工作台另有本機代理連線與選配去背模型。辨識適用規則整數格，遇到不完整格或證據不足會請你確認，照片請指定尺寸。
+試用版只在瀏覽器內處理圖片。完整工作台另有本機代理連線與選配去背模型。規則格優先保留原生尺寸，非規則格使用估算。遇到不完整格或證據不足時請手動確認，照片建議指定尺寸。
 
 <details>
 <summary>查看完整編輯器</summary>
@@ -140,7 +142,17 @@ npm run setup:anime
 
 ## 給 Codex／Claude 使用
 
-工作台與代理使用同一個繪圖核心。用內建範例試做一張 96 × 74、最多 24 色的雙圈貼圖，只需這份 [工作設定](qa/sticker-job.json)。
+工作台與代理使用同一個繪圖核心。0.13 可用一筆指令比較四種取樣並選出通過驗收的最高分候選。
+
+```json
+{"op":"asset.repair","strategy":"best"}
+```
+
+先用 `node agent.mjs sessions` 確認 SESSION，再用 `node agent.mjs SESSION import dist/examples/panda.png --brief` 取得文件 ID 和版本。執行 `node agent.mjs SESSION best DOC REV` 預演，核對後用相同指令加上 `--commit`。回覆只包含摘要，需要分項再用 `score DOC`。[完整範例](docs/COMMANDS.md)
+
+### 指定尺寸與貼紙交付
+
+用內建範例試做一張 96 × 74、最多 24 色的雙圈貼圖，只需這份 [工作設定](qa/sticker-job.json)。
 
 ```json
 {"op":"asset.repair","width":96,"height":74,"maxColors":24,"margin":1,"sticker":true}
@@ -204,6 +216,7 @@ node agent.mjs SESSION save DOC sticker.bitdraw.json
 
 ```sh
 npm test
+npm run review:ai
 npm run review:grid
 npm run build:trial
 npm run test:images
@@ -211,7 +224,7 @@ npm run test:images
 
 `npm test` 不需要模型，包含本機 HTTP 測試；`test:images` 需要先備妥通用與動漫模型，使用倉庫內的授權圖片產生比較結果。
 
-0.12 的格線與成品驗證可用 `npm run review:grid` 重跑，詳見[實測紀錄](qa/GRID-REVIEW.md)。`npm run build:trial` 將線上試用所需的靜態檔案輸出到 `.trial-site/`。
+0.13 可用 `npm run review:ai` 重跑 [AI 圖片實測](qa/AI-REVIEW.md)，不需要額外模型。0.12 的格線與成品驗證可用 `npm run review:grid` 重跑，詳見[實測紀錄](qa/GRID-REVIEW.md)。`npm run build:trial` 將線上試用所需的靜態檔案輸出到 `.trial-site/`。
 
 <details>
 <summary>重新產生比較頁</summary>

@@ -17,6 +17,40 @@ node agent.mjs SESSION source DOC source-preview.png
 
 `SESSION`、`DOC` 與 revision 必須使用實際回傳值。每個瀏覽器分頁各自連線，頁面內可有多份文件。`inspect` 只回傳尺寸、圖層、色盤、版本等摘要，不回傳原圖、模型或完整遮罩。
 
+## 0.13　非規則格線、評分與選優
+
+已用 `node agent.mjs sessions` 選定連線後，可讓代理只讀必要數字。
+
+```sh
+node agent.mjs SESSION import dist/examples/panda.png --brief
+node agent.mjs SESSION best DOC REV
+node agent.mjs SESSION best DOC REV --commit
+node agent.mjs SESSION score DOC
+node agent.mjs SESSION audit DOC
+```
+
+將 SESSION、DOC、REV 換為實際連線、匯入回覆的 id 與 revision。第二行為預演，核對後才執行第三行。使用者有指定尺寸時用 `best DOC REV qa/sticker-job.json`，提交時在最後加上 `--commit`。交付沿用下面的 deliver，用提交後的新版本。遇到逾時或衝突請先 inspect。
+
+| 入口 | 回覆與用途 |
+|---|---|
+| `import FILE --brief` | 僅列文件 ID、版本和原圖尺寸。 |
+| `grid DOC` | 保留 0.12 的保守判斷。若 mode 為 review 且有 estimate，附候選 size、pitch、support。support 是局部間距的加權支持度，不能當成機率。 |
+| `best DOC REV [options.json] [--commit]` | 以一筆 asset.repair 執行，比較四種方案。回覆版本、預演狀態、驗收、尺寸、色數、selected、ranks 和 review。沒有候選圖陣列。 |
+| `score DOC [LAYER]` | 重新評估指定主體層，預設使用目前圖層。document.score 接受 documentId、選填 layerId 與 expectedRevision。隱藏或非 100% 不透明度的圖層請先核對。 |
+| `repair DOC REV options.json` | 要取得品質分項、留白及修正內容時，使用帶 strategy 的設定檔，回覆完整 asset 摘要。 |
+
+只需一個 op 即可在現有 document.apply 或已保存的流程啟用選優。
+
+```json
+{"op":"asset.repair","version":1,"strategy":"best"}
+```
+
+**方案**　省略 strategy 保留 0.12 行為。fixed 使用固定格線，adaptive 逐列與逐欄把取樣邊界向鄰近的強色差移動，最大位移為名義格距的 40%。每格用 5 × 5 個內部樣點聚合近色。detail 讓窄筆畫及亮點有更多機會留下。clean 修正部分單格突起並用 refined 色群校正。best 依序比較上述四種。preset 控制固定方案的取樣，其他三種使用各自的局部色群。
+
+**尺寸**　使用者指定寬高時一律優先。自動尺寸遇到原生圖或已知整數格，只執行 fixed，不重複縮放。一般格線辨識失敗時，best、adaptive、detail、clean 才根據橫縱相鄰色塊的距離嘗試估算，預設 24 色。半格裁斷、空圖、間距證據不足時停止，手動指定尺寸再試。原本已是低色數二值透明的圖可能判為原生，若要強制重採樣請指定寬高。局部校準與四方案選優最多 262144 格，較大輸出可選 fixed。
+
+**決策**　每個候選從同一份原圖取樣。合成後先檢查留白、色數、透明度和尺寸，未通過的候選不參與排序。零個合格就整批拒絕。同分時依 fixed、adaptive、detail、clean 排序。估算尺寸、最高分低於 75、或前兩名差距小於 1 分會標示 review。這是看圖提示，仍需用原版本明確提交。只有勝出方案會寫入文件，整批一次復原。[評分公式與實圖結果](../qa/AI-REVIEW.md)
+
 ## 0.12　辨識、預演、驗收與交付
 
 ```sh

@@ -12,6 +12,11 @@
 - 保留不可變原圖、多文件獨立狀態及左右／上下／透明疊圖比對。
 - .bitdraw-runtime.json 是本機權杖，禁止輸出、提交或分享；服務只監聽 loopback。
 
+## 0.13 代理選優
+
+- 已確認連線後，import FILE --brief 只讀 ID、版本和原圖尺寸。best DOC REV [job.json] 預演，檢查 selected、ranks、review 和尺寸，確認後用同一版加 --commit。不要把未經授權的既有單層編輯覆寫。多層或局部編輯後用 score DOC [LAYER] 重算主體評分，audit 或 deliver 驗收合成 PNG。
+- 規則圖與原生圖自動尺寸只保留固定候選。非規則 AI 圖可估算尺寸，review 需看圖，無法估算就指定寬高。分數限同原圖同尺寸，沒有臉部辨識或美感保證。npm run review:ai 可重跑實圖。
+
 ## 0.12 成品交付
 
 - 先 grid DOC。native、grid 優先保護原尺寸，review 需指定尺寸或人工確認。repair DOC REV [job.json] 預設預演，確認摘要後再加 --commit。只對允許從原圖重建的單層執行。

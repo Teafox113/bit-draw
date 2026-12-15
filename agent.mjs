@@ -7,7 +7,7 @@ async function readJson(file){if((await stat(file)).size>160*1024*1024)throw Err
 async function main(){
   if(args[0]==='normalize'){if(!args[1]||!args[2])throw Error('需輸入與輸出 JSON 路徑');const input=await readJson(args[1]),batch=Array.isArray(input)?input:[input];if(!batch.length||batch.length>1000)throw Error('需 1–1000 筆指令');const normalized=batch.map(normalizeCommand);await writeFile(args[2],JSON.stringify(Array.isArray(input)?normalized:normalized[0],null,2));console.log(JSON.stringify({ok:true,output:args[2],commands:normalized.length}));return;}
   if(args[0]==='schema'){console.log(JSON.stringify(commandSchema(args[1],args[2]===undefined?1:Number(args[2]))));return;}
-  if(args[0]==='help'){console.log(JSON.stringify({usage:'node agent.mjs schema [OP [VERSION]] | normalize input.json output.json | sessions | SESSION list | SESSION inspect DOC | SESSION grid DOC | SESSION audit DOC [goal.json] | SESSION deliver DOC REV goal.json output.png | SESSION repair DOC REV [options.json] [--commit] | SESSION focus DOC options.json | SESSION regions DOC [options.json] | SESSION labels DOC | SESSION segment-plan DOC options.json | SESSION atlas DOC output.png | SESSION rules | SESSION rule ID [output.json] | SESSION rule-save rules.json | SESSION rule-run run.json | SESSION pixel-plan DOC [options.json] | SESSION source DOC output.png | SESSION recipes | SESSION recipe ID [output.json] | SESSION recipe-save recipe.json | SESSION run request.json | SESSION backups | SESSION backup | SESSION restore BACKUP_ID | SESSION apply request.json | SESSION request request.json [outputPath] | SESSION open project.json | SESSION import image.png | SESSION save DOC output.json | SESSION export DOC output.png',...capabilities()}));return;}
+  if(args[0]==='help'){console.log(JSON.stringify({usage:'node agent.mjs schema [OP [VERSION]] | normalize input.json output.json | sessions | SESSION list | SESSION inspect DOC | SESSION grid DOC | SESSION score DOC [LAYER] | SESSION best DOC REV [options.json] [--commit] | SESSION audit DOC [goal.json] | SESSION deliver DOC REV goal.json output.png | SESSION repair DOC REV [options.json] [--commit] | SESSION focus DOC options.json | SESSION regions DOC [options.json] | SESSION labels DOC | SESSION segment-plan DOC options.json | SESSION atlas DOC output.png | SESSION rules | SESSION rule ID [output.json] | SESSION rule-save rules.json | SESSION rule-run run.json | SESSION pixel-plan DOC [options.json] | SESSION source DOC output.png | SESSION recipes | SESSION recipe ID [output.json] | SESSION recipe-save recipe.json | SESSION run request.json | SESSION backups | SESSION backup | SESSION restore BACKUP_ID | SESSION apply request.json | SESSION request request.json [outputPath] | SESSION open project.json | SESSION import image.png [--brief] | SESSION save DOC output.json | SESSION export DOC output.png',...capabilities()}));return;}
   const runtime=JSON.parse(await readFile(new URL('./.bitdraw-runtime.json',import.meta.url),'utf8'));
   const call=async(route,data)=>{const res=await fetch(runtime.url+'/api/'+route,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+runtime.token,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const result=await res.json();if(!res.ok||result.ok===false){const e=Error(result.error||'Request failed');e.uncertain=result.uncertain;throw e;}return result;};
   if(args[0]==='sessions'){console.log(JSON.stringify(await call('sessions')));return;}
@@ -39,12 +39,17 @@ async function main(){
     request={action:'document.deliver',documentId:arg,expectedRevision:Number(output),goal:await readJson(args[4])};
     output=args[5];
   }
-  else if(action==='repair'){
+  else if(action==='score')request={action:'document.score',documentId:arg,layerId:output};
+  else if(action==='repair'||action==='best'){
     const tail=args.slice(4),commit=tail.at(-1)==='--commit';
     if(commit)tail.pop();
     if(!/^\d+$/.test(output)||tail.length>1)throw Error('repair DOC REV [options.json] [--commit]');
     const options=tail.length?await readJson(tail[0]):{};
     if(!options||typeof options!=='object'||Array.isArray(options)||options.op&&options.op!=='asset.repair')throw Error('Expected asset.repair options');
+    if(action==='best'){
+      if(options.strategy!==undefined&&options.strategy!=='best')throw Error('best requires strategy best');
+      options.strategy='best';
+    }
     request={action:'document.apply',documentId:arg,expectedRevision:Number(output),dryRun:!commit,commands:[normalizeCommand({...options,op:'asset.repair'})]};
   }
   else if(action==='grid')request={action:'document.grid',documentId:arg};
@@ -56,7 +61,13 @@ async function main(){
   else if(action==='save'||action==='export'){if(!output)throw Error('Output path required');request={action:'document.'+action,documentId:arg};}
   else throw Error('Unknown action');
   const result=await call('request',{sessionId,request});
-  if(action==='save'){
+  if(action==='import'&&output==='--brief'){
+    const {id,revision,source}=result;
+    console.log(JSON.stringify({id,revision,size:[source.width,source.height]}));
+  }else if(action==='best'){
+    const {revision,dryRun,asset:{pass,size,colors,selected,ranks,review}}=result;
+    console.log(JSON.stringify({revision,dryRun,pass,size,colors,selected,ranks,review}));
+  }else if(action==='save'){
     // Only acknowledge saved after the requested disk write succeeds.
     await writeFile(output,JSON.stringify(result.project));const ack=await call('request',{sessionId,request:{action:'document.markSaved',documentId:arg,expectedRevision:result.revision}});
     console.log(JSON.stringify({ok:true,output,revision:result.revision,saved:ack.ok}));

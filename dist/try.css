@@ -39,3 +39,23 @@ input[type=checkbox]{accent-color:var(--green)}
 textarea{font:13px monospace;height:110px}
 footer{padding:18px 0;font-size:13px;flex-wrap:wrap}
 @media(max-width:900px){.stage{grid-template-columns:1fr}figure div{min-height:38vw}figcaption{padding:10px;flex-wrap:wrap;gap:4px}aside{padding:14px}#status{min-height:0}header{gap:8px}}
+
+#scores:not(:empty){display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:13px}
+#scores span{display:flex;justify-content:space-between;border-left:3px solid #607175;padding:2px 8px;background:#202c30;font-variant-numeric:tabular-nums}
+#scores .selected{border-color:var(--green);color:var(--green)}
+#scores small{grid-column:span 2;font-size:12px}
+aside label{flex:0}
+
+@media(min-width:901px){
+  .stage{grid-template-columns:minmax(0,1fr) 292px;align-items:start}
+  section{position:sticky;top:12px}
+  figure div{min-height:clamp(310px,35vw,490px)}
+  aside{padding:14px;gap:9px}
+  aside button,aside select,aside input:not([type=checkbox]){padding:6px 10px}
+  #status{min-height:40px}
+}
+@media(min-width:901px) and (max-height:820px){
+  header{padding:12px 0}h1{font-size:28px;margin-top:10px}
+  .tools{margin:12px 0}
+  figure div{min-height:min(38vw,60vh)}
+}

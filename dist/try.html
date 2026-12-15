@@ -10,13 +10,13 @@
 <script type="module" src="./try.js"></script>
 </head>
 <body>
-<header><strong><i aria-hidden="true"></i>BIT DRAW</strong><small>0.12 / LITE</small><a href="https://github.com/Teafox113/bit-draw">GitHub ↗</a></header>
+<header><strong><i aria-hidden="true"></i>BIT DRAW</strong><small>0.13 / LITE</small><a href="https://github.com/Teafox113/bit-draw">GitHub ↗</a></header>
 <main>
 <h1>找回原來的像素格</h1>
 <p>自動辨識放大倍率，或把照片、插畫轉成指定尺寸。圖片只在你的瀏覽器處理。</p>
 <div class="tools">
 <button id="open">選擇圖片</button><input id="file" hidden type="file" accept="image/png,image/jpeg,image/webp">
-<button id="sample">載入範例</button><span id="name">BOTANICAL-01 · 程式繪製的紋理測試圖</span>
+<button id="panda">AI 小熊貓</button><button id="kettle">AI 茶壺</button><button id="sample">紋理機器人</button><span id="name">BOTANICAL-01 · 程式繪製的紋理測試圖</span>
 </div>
 <div class="stage">
 <section aria-label="圖片比對">
@@ -25,6 +25,7 @@
 </section>
 <aside>
 <label>取樣方式<select id="mode"><option value="grid">自動辨識格線</option><option value="target">指定尺寸</option></select></label>
+<label>重建方案<select id="strategy"><option value="best">自動選優</option><option value="fixed">固定格線 · 0.12</option><option value="adaptive">局部校準</option><option value="detail">細節優先</option><option value="clean">輪廓清理</option></select></label>
 <div id="target" hidden>
 <div class="row"><label>寬 px<input id="w" type="number" min="1" max="1024" value="96"></label><label>高 px<input id="h" type="number" min="1" max="1024" value="74"></label></div>
 <label>取樣<select id="preset"><option value="illustration">插畫 · 主要色群</option><option value="photo">照片 · 平均色</option></select></label>
@@ -32,6 +33,7 @@
 </div>
 <label>總色數上限<select id="colors"><option value="0">保留原色</option><option>8</option><option>16</option><option>24</option><option>32</option><option>64</option></select></label>
 <div id="palette"></div>
+<div id="scores" aria-label="主體評分"></div>
 <p id="status" role="status"></p>
 <button id="save" disabled>下載 PNG</button>
 <button id="copy" disabled>複製代理指令</button>

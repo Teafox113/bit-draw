@@ -4,6 +4,7 @@
 
 | 檔案 | 來源與用途 |
 |---|---|
+| `grid-v13.png`、`methods-v13.png` | `npm run review:ai` 從 [兩張 AI 測試原圖](../../dist/examples) 重建，分別顯示前後與四方案。[驗證紀錄](../../qa/AI-REVIEW.md)。 |
 | `grid-v12.png`、`colors-v12.png` | `npm run review:grid` 以工作台核心生成的格距與色數對照。[驗證紀錄](../../qa/GRID-REVIEW.md)與[素材授權](../../ASSET_LICENSES.md)。 |
 | `cover.svg` | 本專案繪製的向量標題與像素格，MIT。不是軟體效果圖。 |
 | `../e-sticker-workbench.jpg` | 實際工作台截圖，展示左右比對、文件分頁、色票與圖層。 |
