@@ -12,6 +12,12 @@
 - 保留不可變原圖、多文件獨立狀態及左右／上下／透明疊圖比對。
 - .bitdraw-runtime.json 是本機權杖，禁止輸出、提交或分享；服務只監聽 loopback。
 
+## 0.15 角色精修
+
+- 新匯入的單人角色可用 character DOC REV qa/character-job.json --preview face.png。看過預演再用同版本 --commit。qa/style-job.json 另有換色範例。拿到 preview 才讀新圖，rows 依序為名稱、x、y、寬、高。
+- 局部修正用 patch DOC REV eyes contrast --preview eyes.png 或 patch DOC REV x,y,w,h resample --preview crop.png。優先看原圖、目前、修正後三欄。選定才移除預覽選項加 --commit，之後用新版本。changed 為 0 可省略提交。既有手繪不要用 character 整張蓋掉。
+- 估算色階與眼口定位仍需看圖。patch 保留框外及貼紙，框內可被覆寫。npm run review:style 及附加 -- --canvas 可重跑實測。
+
 ## 0.14 角色修復
 
 - 單人動漫角色可用 local DOC REV [job.json] 預演。預設只看摘要。需要看圖才加 --preview crops.png，依回覆 preview 和 rows 讀取原圖、整圖、局部三欄，沒有 preview 就不要讀舊檔。眼睛、嘴和補線仍需核對。features 是候選區數。

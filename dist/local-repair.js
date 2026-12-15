@@ -292,3 +292,5 @@ export function refineLocal(p,c,variants,reference,baseline){
   }
   return {base,boxes,ink,summary:{...(fallback?{fallback}:{}),used:fallback==='global'?{}:used,features:boxes.length,facePixels,ink:ink.length,changed}};
 }
+
+export {rgb,put,L,dist,visible,nearest,paletteMap,each,probe};

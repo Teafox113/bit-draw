@@ -8,9 +8,9 @@
 <meta name="description" content="Recover a pixel grid or make a palette-limited PNG in your browser. No upload required.">
 <link rel="stylesheet" href="./try.css">
 <script type="module" src="./try.js"></script>
-</head>
+<link rel="stylesheet" href="./character.css"></head>
 <body>
-<header><strong><i aria-hidden="true"></i>BIT DRAW</strong><small>0.14 / LITE</small><a href="https://github.com/Teafox113/bit-draw">GitHub ↗</a></header>
+<header><strong><i aria-hidden="true"></i>BIT DRAW</strong><small>0.15 / LITE</small><a href="https://github.com/Teafox113/bit-draw">GitHub ↗</a></header>
 <main>
 <h1>修復像素格與角色細節</h1>
 <p>自動辨識放大倍率，或把照片、插畫轉成指定尺寸。圖片只在你的瀏覽器處理。</p>
@@ -25,8 +25,9 @@
 </section>
 <aside>
 <label>取樣方式<select id="mode"><option value="grid">自動辨識格線</option><option value="target">指定尺寸</option></select></label>
-<label>重建方案<select id="strategy"><option value="local">局部選優 · 角色修復</option><option value="best">整圖選優 · 0.13</option><option value="fixed">固定格線 · 0.12</option><option value="adaptive">局部校準</option><option value="detail">細節優先</option><option value="clean">輪廓清理</option></select></label>
+<label>重建方案<select id="strategy"><option value="character">角色精修 · 0.15</option><option value="local">局部選優 · 0.14</option><option value="best">整圖選優 · 0.13</option><option value="fixed">固定格線 · 0.12</option><option value="adaptive">局部校準</option><option value="detail">細節優先</option><option value="clean">輪廓清理</option></select></label>
 <div id="localOptions"><label><input id="features" type="checkbox" checked>保護五官</label><label><input id="ink" type="checkbox" checked>修補描邊</label></div>
+<div id="characterTools"></div>
 <div id="target" hidden>
 <div class="row"><label>寬 px<input id="w" type="number" min="1" max="1024" value="96"></label><label>高 px<input id="h" type="number" min="1" max="1024" value="74"></label></div>
 <label>取樣<select id="preset"><option value="illustration">插畫 · 主要色群</option><option value="photo">照片 · 平均色</option></select></label>
@@ -36,12 +37,13 @@
 <div id="palette"></div>
 <div id="scores" aria-label="主體評分"></div>
 <p id="status" role="status"></p>
+<details id="litePatch" hidden><summary>再修一個區域</summary><p class="hint">在角色精修後套用一次，沿用目前色盤。可選「不再修正」還原。</p><div id="patchTools"></div></details>
 <button id="save" disabled>下載 PNG</button>
 <button id="copy" disabled>複製代理指令</button>
 <textarea id="json" hidden readonly aria-label="JSON 指令"></textarea>
 </aside>
 </div>
-<div id="feedback" hidden><div><h2>局部比對</h2><p id="reviewNotes"></p><p>每列由左至右為原圖、整圖選優與局部修復。縮圖只顯示主體圖層。</p></div><canvas id="sheet" aria-label="角色局部比對"></canvas></div>
+<div id="feedback" hidden><div><h2>局部比對</h2><p id="reviewNotes"></p><p id="feedbackLegend">每列由左至右為原圖、整圖選優與局部修復。縮圖只顯示主體圖層。</p></div><canvas id="sheet" aria-label="角色局部比對"></canvas></div>
 <footer><span>拖入 PNG、JPG 或 WebP · 最多 838 萬像素</span><a href="https://github.com/Teafox113/bit-draw#quick-start">完整工作台與 CLI ↗</a></footer>
 </main>
 </body></html>

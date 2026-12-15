@@ -4,6 +4,7 @@
 
 | 檔案 | 來源與用途 |
 |---|---|
+| `characters-v15.png`、`feedback-v15.png`、`eyes-v15.png`、`belt-v15.png` | 角色精修、色階範例及兩次 CLI 局部預演。[重現方式](../../qa/STYLE-REVIEW.md) |
 | `characters-v14.png`、`feedback-v14.png` | `npm run review:characters` 從信使與藥師兩張 AI 圖重建，顯示 64 格全圖與局部回饋。[實測](../../qa/CHARACTER-REVIEW.md) |
 | `grid-v13.png`、`methods-v13.png` | `npm run review:ai` 從 [兩張 AI 測試原圖](../../dist/examples) 重建，分別顯示前後與四方案。[驗證紀錄](../../qa/AI-REVIEW.md)。 |
 | `grid-v12.png`、`colors-v12.png` | `npm run review:grid` 以工作台核心生成的格距與色數對照。[驗證紀錄](../../qa/GRID-REVIEW.md)與[素材授權](../../ASSET_LICENSES.md)。 |

@@ -1,3 +1,4 @@
+import {controls} from './character-controls.js';
 const $=id=>document.getElementById(id);
 export function gridText(g) {
   if(g.estimate)return '非規則格距約 '+g.estimate.pitch+' px · 建議 '+g.estimate.size.join(' × ')+'，請預演確認。';
@@ -5,13 +6,19 @@ export function gridText(g) {
   return (g.mode==='native'?'原生尺寸已保護':'每格 '+g.cell.join(' × ')+'，起點 '+g.offset.join(', '))+' · '+g.size.join(' × ')+' px';
 }
 export function initAssetPanel(documents,request) {
+  const tools=controls();
   let preview=null,serial=0;
   const reset=()=>{
     serial++;
     $('assetCrops').hidden=true;
-    $('assetLocal').hidden=$('assetStrategy').value!=='local';
+    const mode=$('assetStrategy').value;
+    $('assetLocal').hidden=!['character','local'].includes(mode);
+    $('characterTools').hidden=mode!=='character';
+    $('patchTools').hidden=mode!=='patch';
+    $('assetMode').parentElement.hidden=mode==='patch';
+    tools.show();
     preview=null;$('assetApply').disabled=true;
-    $('assetGoal').hidden=$('assetMode').value==='auto';
+    $('assetGoal').hidden=mode==='patch'||$('assetMode').value==='auto';
     $('assetInfo').textContent='可先辨識原圖或驗收目前成品。';
   };
   const goal=()=>$('assetMode').value==='auto'?{}:{
@@ -22,8 +29,9 @@ export function initAssetPanel(documents,request) {
     const d=documents.get(),documentId=d.id,expectedRevision=d.revision;
     const log=text=>{if(documents.activeId===documentId)$('assetInfo').textContent=text;};
     try {
-      const local=$('assetStrategy').value==='local';
-      const target=goal(),commands=[{op:'asset.repair',strategy:$('assetStrategy').value,...(local?{features:$('assetFeatures').checked,ink:$('assetInk').checked}:{}),...target,...(target.width!==undefined?{sticker:$('assetSticker').checked}:{})}];
+      const strategy=$('assetStrategy').value,local=['character','local'].includes(strategy),patch=strategy==='patch';
+      const target=patch?{}:goal(),editing=['Apply','Preview'].includes(action);
+      const commands=editing?[patch?tools.patch():{op:'asset.repair',strategy,...(strategy==='character'?tools.options():{}),...(local?{features:$('assetFeatures').checked,ink:$('assetInk').checked}:{}),...target,...(target.width!==undefined?{sticker:$('assetSticker').checked}:{})}]:[];
       const key=JSON.stringify([documentId,expectedRevision,commands]);
       if(action==='Apply' && preview!==key) throw Error('文件或設定已變動，請重新預演。');
       reset();
@@ -38,12 +46,15 @@ export function initAssetPanel(documents,request) {
       }
       const dryRun=action==='Preview';
       const job=serial;
-      const {asset:r,png}=await request({action:'document.apply',documentId,expectedRevision,commands,dryRun,visual:dryRun&&local?true:undefined});
+      const {asset:r,png}=await request({action:'document.apply',documentId,expectedRevision,commands,dryRun,visual:dryRun&&(local||patch)?true:undefined});
       if(dryRun&&job!==serial)return;
+      tools.show(r.character?.ramps);
+      $('cropLegend').textContent=patch?'原圖 ／ 修改前 ／ 修改後':r.character?'原圖 ／ 0.14 ／ 角色精修':'原圖 ／ 整圖選優 ／ 局部修復';
       if(png){$('assetSheet').src='data:image/png;base64,'+png;$('assetCrops').hidden=false;}
       if(dryRun && documents.activeId===documentId){preview=key;$('assetApply').disabled=false;}
+      if(r.patch)return log((dryRun?'預演通過':'已套用')+' · 修正 '+r.patch.changed+' 格 · '+r.patch.prior+' → '+r.quality.score+' 分 · '+r.colors+' 色');
       const scores=Object.entries(r.ranks).map(([id,s])=>({fixed:'固定',adaptive:'校準',detail:'細節',clean:'清理'})[id]+(id===r.selected?' ✓ ':' ')+(s??'未通過')).join(' / ');
-      const note=r.local?.fallback==='rim'?' · 已撤回外緣補線':r.local?.fallback==='global'?' · 保留整圖方案':local&&!r.local?' · 保留原格線，略過局部修復':'';
+      const note=r.character?' · 眼口 '+r.character.details+' 格 · 整線 '+r.character.smoothed+' 格':r.local?.fallback==='rim'?' · 已撤回外緣補線':r.local?.fallback==='global'?' · 保留整圖方案':local&&!r.local?' · 保留原格線，略過局部修復':'';
       log((dryRun?'預演通過':'已套用')+' · '+r.size.join(' × ')+' · '+r.colors+' 色 · 留白 '+r.margin+' px'+(r.fixes.some(f=>f.bodyBudget)?' · 已為輪廓重新縮色':'')+' · '+scores+(r.local?' · 局部 '+r.quality.score+' 分 · 五官候選 '+r.local.features+' 區 · 補線 '+r.local.ink+' 格':'')+note+(r.review?' · 建議看圖':''));
     } catch(e){log(e.message);}
   };

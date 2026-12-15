@@ -17,6 +17,49 @@ node agent.mjs SESSION source DOC source-preview.png
 
 `SESSION`、`DOC` 與 revision 必須使用實際回傳值。每個瀏覽器分頁各自連線，頁面內可有多份文件。`inspect` 只回傳尺寸、圖層、色盤、版本等摘要，不回傳原圖、模型或完整遮罩。
 
+## 0.15　角色精修與局部修正
+
+新圖可先用 `character` 從原圖重建，再用 `patch` 修目前畫布。兩者都是 `asset.repair` 的策略，各自獨立提交和復原。已有手繪內容且只想改一小區時，直接用 patch。工作台於「像素重建」的取樣方案切換。Lite 可在「角色精修」之後追加一個區域，切回「不再修正」可復原該步。複製局部修正指令時只複製最後一步。
+
+### 代理看圖再修
+
+先查 sessions 和 SESSION list。將 SESSION、DOC、REV 換成實際值，R1 和 R2 分別取自前一次提交回覆的 revision。
+
+```sh
+node agent.mjs SESSION import dist/examples/courier.png --brief
+node agent.mjs SESSION character DOC REV qa/character-job.json --preview face.png
+node agent.mjs SESSION character DOC REV qa/character-job.json --commit
+node agent.mjs SESSION patch DOC R1 eyes contrast --preview eyes.png
+node agent.mjs SESSION patch DOC R1 42,49,15,15 resample --preview belt.png
+node agent.mjs SESSION patch DOC R1 42,49,15,15 resample --commit
+node agent.mjs SESSION deliver DOC R2 qa/character-job.json output.png
+node agent.mjs SESSION save DOC character.bitdraw.json
+```
+
+這是[信使的實測流程](../qa/STYLE-REVIEW.md)。兩個預演共用 R1，只提交保留的方案。其他圖片請依 `rows` 重新定位。每行是 `[名稱,x,y,寬,高]`，使用輸出格座標。預設只回傳摘要，傳入 `--preview` 才會產生局部 PNG。拿到 `preview` 欄位再讀檔，避免誤讀舊圖。遇到版本衝突先 inspect。指令不會呼叫付費 API。
+
+### character
+
+```json
+{"op":"asset.repair","strategy":"character","width":64,"height":64,"maxColors":24,"smooth":true,"ramps":{"clothes":["#153549","#147f83","#9ae8b9"]}}
+```
+
+- 延用 local 的尺寸、格線保護、單層限制、貼紙、features 與 ink。原生或規則格在未指定尺寸時跳過造型處理。需要套用色階時請指定寬高，或使用可估算非規則格距的圖片。
+- 利用原圖支持的明暗樣點調整上眼瞼、瞳孔、反光和嘴線，再於五官外整理缺乏原圖支持的單格轉折。smooth 預設開啟。眼口處理使評分下降時會回退並回傳 reverted。整線若使評分下降或可疑鋸齒變多也會撤回。使用者指定換色時保留換色意圖。
+- `ramps` 可指定 hair、skin、clothes 的任意組合，每組 2–5 個六位 HEX，依亮度自動排序。[可重用設定](../qa/style-job.json)可直接取代範例的重建設定。交付另用只含尺寸與色數的驗收條件。色數受限時可能合併其他近似色，無法容納時拒絕整次重建。估算主色群可能誤選或漏選，無眼口定位時不套自訂色階。
+- 摘要包含 prior 與 score 分數、details 眼口格數、smooth 整線格數及 ramps 估算或指定色階。API 的 `asset.character` 提供對應欄位，整線格數為 smoothed。局部圖為原圖、0.14、0.15。
+
+### patch
+
+```json
+{"op":"asset.repair","strategy":"patch","target":"eyes","method":"contrast"}
+```
+
+- 目標擇一。用 `target` 選 face、eyes、left、right、mouth。left 和 right 以畫面方向為準，face 只含眼口三框。或用 `"region":{"x":42,"y":49,"width":15,"height":15}` 指定矩形。CLI 亦接受 JSON 設定檔。
+- 具名區域預設 structure 重建眼口。矩形預設 resample 從原圖重新取樣。另可用 smooth 整線、contrast 強化明暗。只使用目前主體色盤，跳過透明格。保留框外像素及獨立貼紙圖層。重取樣可能蓋掉框內手修，預演後決定是否提交。
+- 限完整原圖 contain 取景、指定或估算尺寸、單幀、單層或貼紙主體、最多 262144 格、二值透明且最多 64 色。拒絕裁切、去背遮罩或尺寸不符的畫布。定位失敗時可改用矩形和 resample。若需要更小色數上限可另帶 maxColors 驗收。
+- 回覆 `changed`、`prior`、`score` 和方法。預覽三欄為原圖、目前畫布、修正結果。預演沒有改變時可直接跳過提交。直接呼叫 `document.apply` 時，一次只放一筆命令，傳入實際的 expectedRevision，並把 dryRun 和 visual 都設成 true，從 `asset.patch.regions` 讀取範圍。
+
 ## 0.14　角色局部選優與視覺回饋
 
 先確認連線及文件。匯入後用新的文件 ID 和 revision 取代 DOC 與 REV。

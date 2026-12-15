@@ -1,0 +1,13 @@
+#characterTools,#patchTools,#toneList{display:grid;gap:8px;min-width:0}
+#characterTools[hidden],#patchTools[hidden],#methodLabel[hidden],#patchBox[hidden]{display:none!important}
+#patchTools label,#toneList label{display:block;margin:0;min-width:0}
+#characterTools summary,#litePatch summary{cursor:pointer;font-size:14px}
+#characterTools details,#litePatch{padding:8px 10px;border:1px solid var(--line,#414950);border-radius:6px}
+#characterTools .hint,#litePatch .hint{font-size:12px;line-height:1.5;margin:6px 0}
+#toneList input,#patchBox input,#patchTools select{box-sizing:border-box;width:100%;display:block;margin-top:4px}
+#toneList input,#patchBox input{font:12px monospace;padding:7px}
+#toneList span{display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px}
+#toneList i{display:inline-block;width:20px;height:14px;border:1px solid #ffffff38}
+.rampActions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.rampActions button{font-size:12px;padding:5px 7px}
+#assetPanel #characterTools,#assetPanel #patchTools{margin:8px 0}

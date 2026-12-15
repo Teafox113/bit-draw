@@ -1,20 +1,20 @@
 # BIT DRAW
 
-**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/CHARACTER-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
+**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/STYLE-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
 
-Turn AI pixel art into editable sprites. BIT DRAW compares four samplers, restores small character details and checks the exported PNG. Runs in your browser.
+Turn AI pixel art into editable sprites. Refine facial details, try a new colour ramp or patch just the eyes without rebuilding the canvas.
 
-**[試用 0.14](https://teafox113.github.io/bit-draw/)**　點「AI 信使」或「AI 藥師」，在「重建方案」切換整圖選優和局部選優。往下看局部比對，就能檢查眼睛、嘴角和斷線。也可以拖入自己的圖片。
+**[試用 0.15](https://teafox113.github.io/bit-draw/)**　點「AI 信使」或「AI 藥師」，展開「角色色階」試用紫髮綠衣。想只改眼睛或嘴角，可以在「再修一個區域」選擇範圍，往下看修改前後的局部比對。
 
-### 縮到 64 × 64，眼睛還留得住顏色嗎？
+### 64 × 64 的角色，還能改哪些細節？
 
-**左欄是 AI 生成原圖，中間是 0.13 整圖選優，右欄是 0.14 局部選優。** 兩版都限制在 24 色以內，下圖放大顯示。
+**左欄為 0.14，中欄為 0.15，右欄為 0.15 自訂配色。** 兩張 AI 角色原圖都限制在 24 色以內重建，下圖放大顯示。
 
-![信使半身像與藥師全身像，依序為原圖、整圖選優與局部選優](docs/readme/characters-v14.png)
+![信使和藥師的舊版、角色精修和自訂色階](docs/readme/characters-v15.png)
 
-看信使的眼睛和嘴。新版從原圖找回青綠和珊瑚紅，為它們讓出色票。全身像的五官只占幾格，藥師的表情仍不夠清楚。需要辨認表情時，建議先試 96 × 96。
+信使的上唇接起來了，藥師的披風少了幾個突出的轉角。兩張圖的衣服都能換主色，髮飾和繡線仍可能誤選。全身像的五官只占幾格，建議從 96 × 96 開始。
 
-[看局部放大與八組測試](qa/CHARACTER-REVIEW.md) · [非規則格線與四種取樣](qa/AI-REVIEW.md) · [原生保護](qa/GRID-REVIEW.md) · [素材與授權](ASSET_LICENSES.md)
+[看局部預演與實測](qa/STYLE-REVIEW.md) · [角色原圖對照](qa/CHARACTER-REVIEW.md) · [非規則格線](qa/AI-REVIEW.md) · [原生保護](qa/GRID-REVIEW.md) · [素材與授權](ASSET_LICENSES.md)
 
 | 想做的事 | 開始方式 |
 |---|---|
@@ -50,6 +50,7 @@ BIT DRAW 想把這段工作做完整：**匯入 → 校準或縮小 → 每格�
 |---|---|
 | 圖片匯入與比對 | 匯入 PNG、JPG、WebP；保留原圖；左右、上下及透明疊圖比對 |
 | 像素重建 | 格線校準、每格單色取樣、指定原生寬高、裁切與留白；可從空白畫布繪製 |
+| 局部編輯 | 眼口結構、鋸齒整理、髮色與服裝色階，指定單眼、嘴部或矩形重取樣 |
 | 角色修復 | 比較四種取樣，分區選優，保留眼口顏色、修補斷線，顯示局部前後比對 |
 | 繪圖與文件 | 鉛筆、橡皮擦、填色、選區；多文件分頁、最多 16 個圖層、復原與重做 |
 | 色彩與色盤 | 原圖色盤分析、工作色盤、混色、替換、縮色；12 組預設色盤及 HSV／RGB／HEX 自訂 |
@@ -143,21 +144,23 @@ npm run setup:anime
 
 ## 給 Codex／Claude 使用
 
-工作台與代理共用同一個繪圖核心。用 `local` 預演，預設只看摘要。加上 `--preview` 才會另存一張最多三行的局部比對圖，方便代理直接檢查。
+工作台與代理共用同一個繪圖核心。用 `character` 預演，預設只看摘要。加上 `--preview` 才會另存一張最多三行的局部比對圖，方便代理直接檢查。
 
 ```sh
 node agent.mjs sessions
 node agent.mjs SESSION list
 node agent.mjs SESSION import dist/examples/courier.png --brief
-node agent.mjs SESSION local DOC REV qa/character-job.json --preview crops.png
+node agent.mjs SESSION character DOC REV qa/character-job.json --preview crops.png
 ```
 
 用連線 ID 取代 `SESSION`，匯入後用回傳的文件 ID 和版本取代 `DOC` 和 `REV`。看過縮圖後，沿用原版本提交，再以提交回傳的 `NEW_REV` 驗收並輸出。
 
 ```sh
-node agent.mjs SESSION local DOC REV qa/character-job.json --commit
+node agent.mjs SESSION character DOC REV qa/character-job.json --commit
 node agent.mjs SESSION deliver DOC NEW_REV qa/character-job.json output.png
 ```
+
+已提交的角色也能只修一處。用 `node agent.mjs SESSION patch DOC NEW_REV eyes contrast --preview eyes.png` 比較雙眼。若決定採用，將 `--preview eyes.png` 換成 `--commit`，交付時使用最新版本。[看看代理為何保留舊眼睛、只改背帶扣](qa/STYLE-REVIEW.md)。
 
 [工作設定](qa/character-job.json)只包含尺寸與色數，可直接用於驗收。需要自動估算尺寸時，預演與提交都省略設定檔。仍可用 `best` 選出一張完整候選。[指令、回傳欄位與限制](docs/COMMANDS.md)
 
@@ -229,6 +232,7 @@ node agent.mjs SESSION save DOC sticker.bitdraw.json
 npm test
 npm run review:ai
 npm run review:characters
+npm run review:style
 npm run review:grid
 npm run build:trial
 npm run test:images

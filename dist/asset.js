@@ -1,3 +1,5 @@
+import {featureRegions} from './anime-features.js';
+import {stylize,patchPixels} from './character.js';
 import {refineLocal} from './local-repair.js';
 import {attention,feedbackSheet} from './local-feedback.js';
 import {estimateGrid} from './adaptive-grid.js';
@@ -75,12 +77,44 @@ function renderCandidate(engine,c,grid,method,composite){
   return {mode:exact?'target':grid.mode,...(!exact?{cell:grid.cell,offset:grid.offset}:{}),fixes,...result};
 }
 
+function patch(engine,c,composite,reconstruct){
+  const p=engine.project,{width,height,activeLayerId}=p,o=p.grid.output;
+  if(['width','height','margin','preset','sticker','features','ink','smooth','ramps'].some(k=>c[k]!==undefined))
+    throw Error('局部修正不接受重建參數');
+  if(!!c.target===!!c.region)throw Error('請指定一個 target 或 region');
+  if(!o||o.width!==width||o.height!==height||o.crop||o.matte||o.fit!=='contain'||
+      width*height>262144||p.frames.length!==1||p.layers.find(l=>l.id===activeLayerId).opacity!==1)
+    throw Error('請先用指定或估算尺寸完整重建角色');
+  const sticker=p.metadata.extensions?.lastSticker;
+  if(p.layers.length>1&&!(p.layers.length===2&&sticker?.sourceLayerId===activeLayerId&&
+    p.layers.some(l=>l.id===sticker.layerId)))throw Error('請選取單層或貼紙的主體圖層');
+  const body=p.frames[0].cels[activeLayerId];
+  const initial=audit(p,body,{maxColors:64});
+  if(!initial.pass)throw Error('局部修正需要可見、二值透明、最多 64 色主體');
+  const boxes=featureRegions(p);
+  const regions=c.region?[{...c.region,name:'region'}]:
+    boxes.filter(b=>c.target==='face'||c.target==='eyes'&&b.name!=='mouth'||b.name===c.target);
+  if(!regions.length)throw Error('找不到指定五官，請用 region 指定範圍');
+  if(regions.some(b=>b.x+b.width>width||b.y+b.height>height))throw Error('局部修正超出範圍');
+  const ref=referencePixels(p,reconstruct),prior=scoreProject(p,reconstruct,activeLayerId,ref);
+  const {before,method,changed}=patchPixels(p,c,regions,boxes,ref);
+  const checked=audit(p,composite(p),{maxColors:c.maxColors??64});
+  if(!checked.pass)throw Error('局部修正未通過驗收 · '+checked.issues.join(','));
+  if(engine.wantFeedback)engine.feedback=feedbackSheet(p,before,regions);
+  return {...checked,mode:'patch',patch:{method,changed,prior:prior.score,regions},
+    quality:scoreProject(p,reconstruct,activeLayerId,ref),review:true};
+}
+
 // Explicit strategy opts into visual ranking. A native or regular source without
 // a requested size keeps its exact 0.12 reconstruction and never gets rescaled.
 export function repair(engine,c,composite,reconstruct){
-  const p=engine.project,local=c.strategy==='local',variants=[];
-  if(!local&&(c.features!==undefined||c.ink!==undefined))throw Error('features、ink 僅適用 local');
+  const p=engine.project,character=c.strategy==='character',local=character||c.strategy==='local',variants=[];
   engine.feedback=undefined;
+  if(c.strategy==='patch')return patch(engine,c,composite,reconstruct);
+  if(c.target||c.region||c.method)throw Error('target、region 和 method 僅適用 patch');
+  if(!character&&(c.smooth!==undefined||c.ramps))throw Error('smooth 和 ramps 僅適用 character');
+  if(c.ramps&&(!Object.keys(c.ramps).length||c.features===false))throw Error('角色色盤需要啟用五官定位並提供色階');
+  if(!local&&(c.features!==undefined||c.ink!==undefined))throw Error('features、ink 僅適用 local 或 character');
   if(p.layers.length!==1||p.frames.length!==1||p.layers[0].opacity!==1)
     throw Error('請在單一、不透明度 100% 的來源圖層執行');
   if((c.width===undefined)!==(c.height===undefined))throw Error('請同時指定寬和高');
@@ -89,7 +123,7 @@ export function repair(engine,c,composite,reconstruct){
   if(grid?.mode==='review'&&!inferred)throw Error('格線待確認，請指定寬高或手動校準 · '+grid.reason);
   const exact=!!(c.width||inferred);
   const [width,height]=inferred?.size??(exact?[c.width,c.height]:grid.size);
-  if(!exact&&(c.margin||c.preset))throw Error('指定留白或取樣模式請同時指定輸出寬高');
+  if(!exact&&(c.margin||c.preset||c.ramps))throw Error('指定留白或取樣模式請同時指定輸出寬高');
   if(exact&&c.strategy&&c.strategy!=='fixed'&&width*height>262144)throw Error('局部校準與多方案最多 262144 格，請縮小尺寸或選固定格線');
   const options={...c,width,height,maxColors:c.maxColors??(exact?24:undefined)};
   const methods=!exact?['fixed']:local||c.strategy==='best'?['fixed','adaptive','detail','clean']:[c.strategy??'fixed'];
@@ -124,12 +158,14 @@ export function repair(engine,c,composite,reconstruct){
   if(local&&exact){
     const project=engine.project;
     const refined=refineLocal(project,options,variants,reference,winner.quality.score);
+    const prior=character&&engine.wantFeedback?project.frames[0].cels[project.activeLayerId].slice():null;
+    const extra=character?{character:stylize(project,options,refined,reference)}:{};
     const checked=audit(project,composite(project),{width,height,margin:c.margin,maxColors:options.maxColors});
     if(!checked.pass)throw Error('局部修復未通過驗收 · '+checked.issues.join(','));
     const regions=attention(project,refined,reference);
     const quality=scoreProject(project,reconstruct,project.activeLayerId,reference);
-    winner={...winner,...checked,quality,local:{...refined.summary,regions}};
-    if(engine.wantFeedback)engine.feedback=feedbackSheet(project,refined.base,regions);
+    winner={...winner,...checked,...extra,quality,local:{...refined.summary,regions}};
+    if(engine.wantFeedback)engine.feedback=feedbackSheet(project,prior??refined.base,regions);
   }
   const sorted=Object.values(ranks).filter(Number.isFinite).sort((a,b)=>b-a);
   const review=!!winner.local||!!inferred||winner.quality.score<75||(sorted.length>1&&sorted[0]-sorted[1]<1);

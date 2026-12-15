@@ -479,8 +479,8 @@ async function agentRequest(request){
   if(request.action==='document.palette')return {ok:true,id:d.id,revision:d.revision,...analyzeSource(p.source,request.count??16)};
   if(request.action==='document.apply'){
     if(request.visual!==undefined && (request.visual!==true||request.dryRun!==true||
-        request.commands?.length!==1||request.commands[0]?.op!=='asset.repair'||request.commands[0]?.strategy!=='local'))
-      throw Error('局部圖僅限單筆 local 預演');
+        request.commands?.length!==1||request.commands[0]?.op!=='asset.repair'||!['local','character','patch'].includes(request.commands[0]?.strategy)))
+      throw Error('局部圖僅限單筆 local、character 或 patch 預演');
     if(!Number.isInteger(request.expectedRevision))throw Error('修改必須指定 expectedRevision');
     if(request.dryRun!==undefined&&typeof request.dryRun!=='boolean')throw Error('dryRun 必須為布林值');
     if(pending)throw Error('此文件有尚未套用的格線欄位，請先在介面重建或儲存');
@@ -518,7 +518,7 @@ $('documentRename').onclick=()=>{$('renameDocumentName').value=engine.project.na
 $('renameDocumentForm').onsubmit=e=>{e.preventDefault();attempt(()=>{execute({op:'project.rename',name:$('renameDocumentName').value});$('renameDocumentDialog').close();});};
 $('discardDocument').onclick=()=>attempt(()=>{const id=closingDocumentId;$('closeDocumentDialog').close();closingDocumentId=null;if(id)closeDocument(id);});
 window.bitdraw = Object.freeze({
-  version: '0.14.0',
+  version: '0.15.0',
   getState: () => structuredClone(engine.project),
   dispatch: command => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands:[command]}),
   batch: commands => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands}),

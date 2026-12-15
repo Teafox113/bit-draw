@@ -1,0 +1,7 @@
+{
+  "width": 64, "height": 64, "maxColors": 24,
+  "ramps": {
+    "hair": ["#37325d", "#91508c", "#ffbdab"],
+    "clothes": ["#153549", "#147f83", "#9ae8b9"]
+  }
+}
