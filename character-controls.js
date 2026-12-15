@@ -18,7 +18,7 @@ export function controls(lite=false){
     <label>修正範圍<select id="patchTarget"></select></label>
     <div id="patchBox" hidden><label>輸出格座標 x, y, 寬, 高<input type="text" id="patchRect" placeholder="12,8,10,6"></label></div>
     <label id="methodLabel">修正方法<select id="patchMethod">
-    <option value="structure">眼口結構</option><option value="resample">原圖重新取樣</option>
+    <option value="auto">自動選優</option><option value="structure">眼口結構</option><option value="resample">原圖重新取樣</option>
     <option value="smooth">線條整理</option><option value="contrast">強化明暗</option></select></label>`;
   if(lite)$('patchTarget').add(new Option('不再修正',''));
   for(const [key,name] of Object.entries(patches))$('patchTarget').add(new Option(name,key));
