@@ -48,7 +48,7 @@ export function estimateGrid(s){
 
 // Adjust each nominal boundary locally in the perpendicular strip. A shift is
 // bounded to 40% of a cell, so adjacent cuts stay ordered and outer edges fixed.
-function cuts(p,origin,step,stride,length,count,span){
+function cuts(p,origin,step,stride,length,count,span,evidence){
   const pitch=length/count,points=new Float64Array(count+1);
   points[count]=length;
   for(let i=1;i<count;i++){
@@ -65,6 +65,7 @@ function cuts(p,origin,step,stride,length,count,span){
       const weight=energy/span*(1-.55*((x-nominal)/limit)**2);
       if(weight>Math.max(4,best)){best=weight;points[i]=x;}
     }
+    if(evidence&&best>=48)evidence.strong++;
   }
   return points;
 }
@@ -74,14 +75,36 @@ export function adaptiveSample(s,layout,method,threshold){
   const pixels=new Array(width*height*4).fill(0),p=s.pixels;
   const dx=s.width/d.width,dy=s.height/d.height;
   const strip=(n,pitch,size)=>Math.min(size-1,Math.floor(n*pitch));
-  const xCuts=[],yCuts=[];
+  const xCuts=[],yCuts=[],xEvidence={strong:0},yEvidence={strong:0};
   for(let y=0;y<d.height;y++){
     const start=strip(y,dy,s.height);
-    xCuts.push(cuts(p,start*s.width*4,4,s.width*4,s.width,d.width,Math.max(1,Math.floor((y+1)*dy)-start)));
+    xCuts.push(cuts(p,start*s.width*4,4,s.width*4,s.width,d.width,Math.max(1,Math.floor((y+1)*dy)-start),xEvidence));
   }
   for(let x=0;x<d.width;x++){
     const start=strip(x,dx,s.width);
-    yCuts.push(cuts(p,start*4,s.width*4,4,s.height,d.height,Math.max(1,Math.floor((x+1)*dx)-start)));
+    yCuts.push(cuts(p,start*4,s.width*4,4,s.height,d.height,Math.max(1,Math.floor((x+1)*dx)-start),yEvidence));
+  }
+  // For a dense lattice, a fixed box mean mixes neighbouring cells and
+  // rewards a broken reconstruction. Require independent evidence on both
+  // axes, then use the entire locally bounded cell, without clustering.
+  if(method==='reference'){
+    if(Math.min(d.width,d.height)<6||xEvidence.strong<.6*(d.width-1)*d.height||
+      yEvidence.strong<.6*(d.height-1)*d.width)return null;
+    for(let y=0;y<d.height;y++)for(let x=0;x<d.width;x++){
+      const l=Math.round(xCuts[y][x]),r=Math.round(xCuts[y][x+1]);
+      const t=Math.round(yCuts[x][y]),b=Math.round(yCuts[x][y+1]);
+      let red=0,green=0,blue=0,count=0;
+      for(let v=t;v<b;v++)for(let u=l;u<r;u++){
+        const i=(v*s.width+u)*4;
+        if(p[i+3]<threshold)continue;
+        red+=p[i];green+=p[i+1];blue+=p[i+2];count++;
+      }
+      if(!count||2*count<(r-l)*(b-t))continue;
+      const k=((d.y+y)*width+d.x+x)*4;
+      pixels[k]=Math.round(red/count);pixels[k+1]=Math.round(green/count);
+      pixels[k+2]=Math.round(blue/count);pixels[k+3]=255;
+    }
+    return pixels;
   }
   // Stratified interior taps avoid noisy antialiasing. Group by distance to
   // cluster mean, not rigid RGB bucket boundaries across a textured flat.

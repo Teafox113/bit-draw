@@ -1,3 +1,6 @@
+import {samplingLayout} from './sampling.js';
+import {adaptiveSample} from './adaptive-grid.js';
+
 // Compare the body on the target canvas with a neutral area sample of the
 // original. Scores are relative to this crop and size, not semantic judgements.
 const pct=x=>Math.round(1000*Math.max(0,Math.min(1,x)))/10;
@@ -58,15 +61,26 @@ export function quality({width,height},body,reference){
   return {score,edges,color,shape,clean,isolated,teeth};
 }
 
+export function referencePixels(p,reconstruct){
+  const grid={...p.grid,method:'average'};
+  if(grid.output){
+    grid.output={...grid.output,adaptive:undefined};
+    const layout=samplingLayout(p.source,grid.output);
+    if(layout.width!==p.width||layout.height!==p.height)throw Error('格線與畫布不符，請先重建');
+    if(!grid.output.crop&&!grid.output.matte&&layout.fit==='contain'&&
+       p.source.width/layout.content.width>=3&&p.source.height/layout.content.height>=3){
+      const aligned=adaptiveSample(p.source,layout,'reference',grid.alphaThreshold);
+      if(aligned)return aligned;
+    }
+  }
+  const raw=reconstruct(p.source,grid);
+  if(raw.width!==p.width||raw.height!==p.height)throw Error('格線與畫布不符，請先重建');
+  return raw.pixels;
+}
+
 export function scoreProject(p,reconstruct,layerId=p.activeLayerId,reference){
   const layer=p.layers.find(l=>l.id===layerId);
   if(!layer || !layer.visible || layer.opacity!==1)throw Error('請選擇可見且不透明度為 100% 的主體圖層');
-  if(!reference){
-    const grid={...p.grid,method:'average'};
-    if(grid.output)grid.output={...grid.output,adaptive:undefined};
-    const raw=reconstruct(p.source,grid);
-    if(raw.width!==p.width||raw.height!==p.height)throw Error('格線與畫布不符，請先重建');
-    reference=raw.pixels;
-  }
+  reference??=referencePixels(p,reconstruct);
   return quality(p,p.frames[0].cels[layerId],reference);
 }

@@ -1,5 +1,5 @@
 import {estimateGrid} from './adaptive-grid.js';
-import {scoreProject} from './quality.js';
+import {scoreProject,referencePixels} from './quality.js';
 import {samplingLayout} from './sampling.js';
 import {detectGrid,gridSettings} from './grid-detect.js';
 
@@ -106,11 +106,7 @@ export function repair(engine,c,composite,reconstruct){
     }
     if(!c.strategy)return report;
     const project=engine.project;
-    if(!reference){
-      const g={...project.grid,method:'average'};
-      if(g.output)g.output={...g.output,adaptive:undefined};
-      reference=reconstruct(p.source,g).pixels;
-    }
+    reference??=referencePixels(project,reconstruct);
     const q=scoreProject(project,reconstruct,project.activeLayerId,reference);
     ranks[method]=q.score;
     if(!winner||q.score>winner.quality.score){
