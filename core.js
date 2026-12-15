@@ -267,7 +267,7 @@ export class Engine {
   }
   apply(c) {
     const p = this.project;
-    if(c.op==='asset.repair'){editable(p);this.assetResult=repair(this,c,composite);return;}
+    if(c.op==='asset.repair'){editable(p);this.assetResult=repair(this,c,composite,reconstruct);return;}
     if(c.op==='mask.refine'){editable(p);const result=refineMask(p,c);if(result.removedPixels)invalidateLabels(p,[p.activeLayerId],'遮罩已修正，請核對分類');p.metadata??={};p.metadata.extensions??={};p.metadata.extensions.lastMaskRefine=result;return;}
     if(c.op==='image.cleanIslands'){
       editable(p);

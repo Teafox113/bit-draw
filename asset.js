@@ -1,3 +1,6 @@
+import {estimateGrid} from './adaptive-grid.js';
+import {scoreProject} from './quality.js';
+import {samplingLayout} from './sampling.js';
 import {detectGrid,gridSettings} from './grid-detect.js';
 
 // A check always describes the supplied pixels, never a previous job's metadata.
@@ -27,29 +30,35 @@ export function audit({width,height},pixels,goal={}) {
   return {pass:!issues.length,issues,size:[width,height],colors:palette.size,visible,partial,margin:visible?gap:null};
 }
 
-// Both attempts start at the immutable original. The outer dispatch owns rollback/undo.
-export function repair(engine,c,composite) {
-  const p=engine.project;
-  if(p.layers.length!==1 || p.frames.length!==1 || p.layers[0].opacity!==1)
-    throw Error('請在單一、不透明度 100% 的來源圖層執行');
-  const {width,height,sticker=false,margin=0,preset='illustration'}=c;
-  if((width===undefined)!==(height===undefined)) throw Error('請同時指定寬和高');
-  const grid=detectGrid(p.source);
-  if(!width && grid.mode==='review') throw Error('格線待確認，請指定寬高或手動校準 · '+grid.reason);
-  const exact=!!width, pad=margin+(sticker?3:0);
-  if(!exact && (margin || c.preset)) throw Error('指定留白或取樣模式請同時指定輸出寬高');
-  const maxColors=c.maxColors??(exact?24:undefined);
+function renderCandidate(engine,c,grid,method,composite){
+  const p=engine.project,exact=!grid;
+  const {width,height,sticker=false,margin=0,preset='illustration',maxColors}=c;
+  const pad=margin+(sticker?3:0);
   if(sticker && maxColors<4) throw Error('雙圈貼紙至少需 4 色');
   const goal={width:width??grid.size[0],height:height??grid.size[1],margin,maxColors};
   const fixes=[];
   const render=count=>{
     if(exact) {
-      engine.apply({op:'image.pixelize',width,height,fit:'contain',padding:pad,preset,colors:count});
+      if(method==='fixed'){
+        if(c.strategy)p.grid.alphaThreshold=128;
+        engine.apply({op:'image.pixelize',width,height,fit:'contain',padding:pad,preset,colors:count});
+      }else{
+        const output={width,height,fit:'contain',padding:pad,adaptive:method};
+        const d=samplingLayout(p.source,output).content;
+        const g={cellWidth:Math.ceil(p.source.width/d.width),cellHeight:Math.ceil(p.source.height/d.height),
+          offsetX:0,offsetY:0,method:'dominant',alphaThreshold:128,output};
+        engine.apply({op:'rebuild',grid:g});
+        engine.apply({op:'palette.reduce',count,method:method==='clean'?'refined':'median'});
+      }
     } else {
       engine.apply({op:'rebuild',grid:gridSettings(grid)});
       if(count) engine.apply({op:'palette.reduce',count});
     }
-    if(sticker) engine.apply({op:'outline.sticker'});
+    if(sticker){
+      const body=audit(p,composite(p),{margin:3});
+      if(!body.visible||body.margin<3)throw Object.assign(Error('主體為空或雙圈留白不足'),{candidateRejected:true});
+      engine.apply({op:'outline.sticker'});
+    }
     return audit(p,composite(p),goal);
   };
   if(exact && pad) fixes.push({padding:pad});
@@ -60,6 +69,58 @@ export function repair(engine,c,composite) {
     engine.apply({op:'layer.delete'});
     result=render(maxColors-2);
   }
-  if(!result.pass) throw Error('未通過成品驗收 · '+result.issues.join(','));
+  if(!result.pass) throw Object.assign(Error('未通過成品驗收 · '+result.issues.join(',')),{candidateRejected:true});
   return {mode:exact?'target':grid.mode,...(!exact?{cell:grid.cell,offset:grid.offset}:{}),fixes,...result};
+}
+
+// Explicit strategy opts into visual ranking. A native or regular source without
+// a requested size keeps its exact 0.12 reconstruction and never gets rescaled.
+export function repair(engine,c,composite,reconstruct){
+  const p=engine.project;
+  if(p.layers.length!==1||p.frames.length!==1||p.layers[0].opacity!==1)
+    throw Error('請在單一、不透明度 100% 的來源圖層執行');
+  if((c.width===undefined)!==(c.height===undefined))throw Error('請同時指定寬和高');
+  const grid=c.width?null:detectGrid(p.source);
+  const inferred=grid?.reason==='no-grid'&&c.strategy&&c.strategy!=='fixed'?estimateGrid(p.source):null;
+  if(grid?.mode==='review'&&!inferred)throw Error('格線待確認，請指定寬高或手動校準 · '+grid.reason);
+  const exact=!!(c.width||inferred);
+  const [width,height]=inferred?.size??(exact?[c.width,c.height]:grid.size);
+  if(!exact&&(c.margin||c.preset))throw Error('指定留白或取樣模式請同時指定輸出寬高');
+  if(exact&&c.strategy&&c.strategy!=='fixed'&&width*height>262144)throw Error('局部校準與多方案最多 262144 格，請縮小尺寸或選固定格線');
+  const options={...c,width,height,maxColors:c.maxColors??(exact?24:undefined)};
+  const methods=!exact?['fixed']:c.strategy==='best'?['fixed','adaptive','detail','clean']:[c.strategy??'fixed'];
+  const before=methods.length>1?engine.snapshot():null;
+  const ranks={};
+  let winner,chosen,reference;
+  for(const method of methods){
+    if(before)engine.restore(before);
+    let report;
+    try{
+      report=renderCandidate(engine,options,exact?null:grid,method,composite);
+    }catch(error){
+      if(!before)throw error;
+      // Only geometry failures can disqualify a sample. Never hide a validation error.
+      if(!error.candidateRejected)throw error;
+      ranks[method]=null;
+      continue;
+    }
+    if(!c.strategy)return report;
+    const project=engine.project;
+    if(!reference){
+      const g={...project.grid,method:'average'};
+      if(g.output)g.output={...g.output,adaptive:undefined};
+      reference=reconstruct(p.source,g).pixels;
+    }
+    const q=scoreProject(project,reconstruct,project.activeLayerId,reference);
+    ranks[method]=q.score;
+    if(!winner||q.score>winner.quality.score){
+      winner={...report,selected:method,quality:q};
+      if(before)chosen=engine.snapshot();
+    }
+  }
+  if(!winner)throw Error('所有方案均未通過成品驗收，請確認尺寸與主體');
+  if(before)engine.restore(chosen);
+  const sorted=Object.values(ranks).filter(Number.isFinite).sort((a,b)=>b-a);
+  const review=!!inferred||winner.quality.score<75||(sorted.length>1&&sorted[0]-sorted[1]<1);
+  return {...winner,ranks,review,...(inferred?{mode:'estimated',pitch:inferred.pitch}:{})};
 }

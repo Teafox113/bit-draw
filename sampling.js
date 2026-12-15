@@ -1,7 +1,9 @@
+import {adaptiveSample} from './adaptive-grid.js';
 import {decodeMatte} from './subject-mask.js';
 export const MAX_NATIVE=1024;
 export function samplingLayout(source,o){
   const {width,height,fit='contain',padding=0}=o??{};
+  if(o?.adaptive!==undefined&&(!['adaptive','detail','clean'].includes(o.adaptive)||fit!=='contain'||o.crop||o.matte))throw Error('局部格線只接受完整原圖與等比例取樣');
   if(o?.matte)decodeMatte(o.matte);
   if(![width,height].every(v=>Number.isInteger(v)&&v>=1&&v<=MAX_NATIVE))throw Error('精確寬高需為 1–1024 px');
   if(!['contain','cover','stretch'].includes(fit)||!Number.isInteger(padding)||padding<0||padding*2>=Math.min(width,height))throw Error('縮放方式或留白範圍無效');
@@ -22,6 +24,7 @@ export function sampleExact(source,grid,{protect=[],onlyProtected=false,detailMo
   if(!['balanced','strong','crisp','natural'].includes(detailMode))throw Error('細節模式需 balanced/strong/crisp/natural');
   validateDetailStrength(detailStrength);
   const layout=samplingLayout(source,grid.output),{width:w,height:h,content:d,source:s}=layout,px=new Array(w*h*4).fill(0),src=source.pixels,mask=protectionMask(protect,w,h);
+  if(grid.output.adaptive&&!onlyProtected&&!protect.length)return adaptiveSample(source,layout,grid.output.adaptive,grid.alphaThreshold);
   const natural=detailMode==='natural',means=natural?new Float32Array(w*h*3):null,range=natural?new Float32Array(w*h*2):null,luma=c=>c[0]*.2126+c[1]*.7152+c[2]*.0722;
   const matte=grid.output.matte,foreground=matte?decodeMatte(matte):null,inside=(x,y)=>!foreground||foreground[Math.min(matte.height-1,Math.floor(y/source.height*matte.height))*matte.width+Math.min(matte.width-1,Math.floor(x/source.width*matte.width))];
   for(let y=d.y;y<d.y+d.height;y++)for(let x=d.x;x<d.x+d.width;x++){
