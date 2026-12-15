@@ -59,3 +59,11 @@ aside label{flex:0}
   .tools{margin:12px 0}
   figure div{min-height:min(38vw,60vh)}
 }
+
+#localOptions{display:flex;flex-wrap:wrap;gap:5px}
+#localOptions label{flex:1 1 0;min-width:max-content;white-space:nowrap;display:flex;align-items:center;gap:3px}
+#feedback{display:flex;align-items:center;justify-content:space-around;gap:16px;margin-top:16px;border:1px solid var(--line);background:#1a2326;border-radius:12px;padding:18px}
+#feedback h2{margin:0 0 10px}
+#reviewNotes{color:var(--green);margin-bottom:10px}
+#sheet{position:static;width:min(432px,100%);height:auto}
+@media(max-width:800px){#feedback{flex-direction:column}}

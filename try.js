@@ -38,6 +38,7 @@ function status(text,error=false){
   $('status').textContent=text;$('status').className=error?'error':'';
 }
 function clear(){
+  $('feedback').hidden=true;
   cancel?.();cancel=null;$('scores').replaceChildren();
   $('save').disabled=$('copy').disabled=$('json').hidden=true;
   $('outSize').textContent='—';$('palette').replaceChildren();$('after').width=1;
@@ -53,7 +54,9 @@ async function render(){
   if(limited&&!+$('colors').value)$('colors').value='24';
   const maxColors=+$('colors').value||undefined;
   const cmd={op:'asset.repair',version:1,maxColors,strategy:$('strategy').value};
-  if(!target&&estimate&&cmd.strategy==='fixed')Object.assign(cmd,{width:estimate.size[0],height:estimate.size[1]});
+  $('localOptions').hidden=cmd.strategy!=='local';
+  if(cmd.strategy==='local')Object.assign(cmd,{features:$('features').checked,ink:$('ink').checked});
+  if(!target&&estimate&&cmd.strategy!=='local')Object.assign(cmd,{width:estimate.size[0],height:estimate.size[1]});
   if(target)Object.assign(cmd,{width:+$('w').value,height:+$('h').value,preset:$('preset').value,sticker:$('sticker').checked,margin:$('sticker').checked?1:0});
   status('重建與 PNG 驗收中…');
   try{
@@ -66,8 +69,15 @@ async function render(){
     paint($('after'),p,pixels);
     $('outSize').textContent=p.width+' × '+p.height+' px';
     showScores(result);
+    if(p.feedback){
+      paint($('sheet'),p.feedback,p.feedback.pixels);
+      $('feedback').hidden=false;
+      const rows=result.local.regions.map(r=>({face:'五官候選',ink:'描邊修補',check:'高色差區',center:'中心'})[r.name]);
+      $('reviewNotes').textContent='由上到下 · '+rows.join(' ／ ');
+    }
     const detail=result.mode==='estimated'?'估計格距 '+result.pitch+' px':target||cmd.width?'指定尺寸':result.mode==='native'?'原生尺寸':'每格 '+result.cell.join(' × ')+' px';
-    status(detail+' · '+result.colors+' 色 · PNG 回讀一致'+(result.review?' · 建議看圖':'')+(result.fixes.some(f=>f.bodyBudget)?' · 已為輪廓重新縮色':''));
+    const note=result.local?.fallback==='rim'?'已撤回外緣補線 · ':result.local?.fallback==='global'?'保留整圖方案 · ':cmd.strategy==='local'&&!result.local?'保留原格線，略過局部修復 · ':'';
+    status(note+(result.local?'局部 '+result.quality.score+' 分 · 五官 '+result.local.features+' 區 · 補線 '+result.local.ink+' 格 · ':'')+detail+' · '+result.colors+' 色 · PNG 回讀一致'+(result.review?' · 建議看圖':'')+(result.fixes.some(f=>f.bodyBudget)?' · 已為輪廓重新縮色':''));
     for(const {hex} of p.palette.slice(0,64)){
       const chip=document.createElement('b');chip.style.backgroundColor=hex;chip.title=hex;$('palette').append(chip);
     }
@@ -78,9 +88,9 @@ async function render(){
 function load(data,name,demo=false){
   loading=false;source=data;
   const g=detectGrid(data);
-  estimate=g.reason==='no-grid'?estimateGrid(data):null;
+  estimate=g.reason==='no-grid'?estimateGrid(data,true):null;
   const target=!estimate&&g.mode==='review'&&g.reason!=='empty';
-  $('strategy').value='best';
+  $('strategy').value='local';
   $('name').textContent=name+(estimate?' · 估算 '+estimate.size.join(' × '):target?' · 格線不明，請確認指定尺寸':'');
   $('mode').value=target?'target':'grid';
   $('colors').value=demo?'16':estimate||target?'24':'0';
@@ -111,7 +121,7 @@ async function open(file,example=false){
   }catch(e){if(job===serial){loading=false;status(e.message,true);}}
   finally{bitmap?.close?.();}
 }
-for(const id of ['panda','kettle'])$(id).onclick=()=>open({id,name:$(id).textContent},true);
+for(const id of ['courier','herbalist','panda','kettle'])$(id).onclick=()=>open({id,name:$(id).textContent},true);
 $('file').onchange=e=>{open(e.target.files[0]);e.target.value='';};
 $('open').onclick=()=>$('file').click();
 $('sample').onclick=()=>load(botanical(),'BOTANICAL-01 · 程式繪製的紋理測試圖',true);
