@@ -12,6 +12,12 @@
 - 保留不可變原圖、多文件獨立狀態及左右／上下／透明疊圖比對。
 - .bitdraw-runtime.json 是本機權杖，禁止輸出、提交或分享；服務只監聽 loopback。
 
+## 0.12 成品交付
+
+- 先 grid DOC。native、grid 優先保護原尺寸，review 需指定尺寸或人工確認。repair DOC REV [job.json] 預設預演，確認摘要後再加 --commit。只對允許從原圖重建的單層執行。
+- 固定 96 × 74 雙圈範例使用 qa/sticker-job.json。驗收用 audit DOC qa/sticker-goal.json，檢查 pass。要交檔可直接 deliver DOC NEW_REV qa/sticker-goal.json output.png，驗收後寫出同一份 PNG。五官和相連背景仍需看圖。專案需另外 save。
+- npm run review:grid 不需模型。npm run build:trial 只複製試用入口及相依模組，發佈前核對 .trial-site 的檔案清單，禁止加入本機橋接、模型、權杖。
+
 ## 圖片與配色
 
 - import → source 預覽 → pixel-plan / focus → image.pixelize 或 recipe 預演／提交 → 匯出核對 → 區域分類配色 → save/export。
@@ -45,7 +51,7 @@
 ## 提示式遮罩修正
 
 - 先用 document.export 的局部 region 看圖，再指定 mask.refine version:1 space:output、activeLayerId、region、hints.keep/remove。提示各 1–64 點；ROI 最多 65536 格。座標為目前輸出像素，不跨尺寸直接重用。
-- node agent.mjs schema mask.refine 可離線讀取共用規格；command.schema 是活頁查詢。47 個繪圖 op 全部有共用規格；schema 無 op 回傳精簡清單。
+- node agent.mjs schema mask.refine 可離線讀取共用規格；command.schema 是活頁查詢。48 個繪圖 op 全部有共用規格；schema 無 op 回傳精簡清單。
 - document.maskPreview 需 documentId、expectedRevision、command；以 agent request FILE output.png 寫出局部前後圖。摘要含 removedPixels、reviewPixels、protectedPixels（攔下的刪除數）、changedBounds，沒有完整遮罩。確認後用 document.apply 同版本提交；圖片或提示改變須再預演。
 - maxRemoveFraction 預設 .35，以 ROI 非透明格為分母；超過即整批拒絕。不要未看圖就提高上限。不確定路徑分數不是語意機率；少量保留點不代表整個角色已被保護。
 - 目前為 JavaScript 色彩／邊界種子路徑分割，使用已縮色像素，不是 GrabCut。只修剪透明度，不恢復先前被去背的部分、不改 source matte。重建會重設，需重跑流程；在獨立貼紙輪廓之前使用。
@@ -53,10 +59,10 @@
 
 ## 所有繪圖指令共用規格
 
-- 47 個 op 全部由 dist/command-contracts.js 定義與驗證，capabilities 的清單也取自同一處。先 `node agent.mjs schema` 讀摘要，再 `schema OP [VERSION]` 只讀要用的規格；不要每次傾倒全部 Schema。
+- 48 個 op 全部由 dist/command-contracts.js 定義與驗證，capabilities 的清單也取自同一處。先 `node agent.mjs schema` 讀摘要，再 `schema OP [VERSION]` 只讀要用的規格；不要每次傾倒全部 Schema。
 - 舊 op 省略 version 時補成 1；mask.refine 必須明確指定 1 或 2。有效舊欄位保留相容性，過去可能被忽略的未知欄位現在拒絕，包含巢狀設定。JSON Schema 驗證欄位形狀，畫布邊界、ID 與跨欄位條件仍由核心檢查。
 - `node agent.mjs normalize old.json new.json` 離線檢查並寫出帶 version 的單筆／陣列，回覆只有路徑與數量。流程的 $param 定義不要直接交給 normalize；透過 recipe.run 解析後共用核心驗證。
-- 活頁 action 與繪圖 op 是兩層；這輪統一的是 47 個繪圖 op，不是所有查詢／檔案傳輸 action。未新增 MCP server。
+- 活頁 action 與繪圖 op 是兩層；這輪統一的是 48 個繪圖 op，不是所有查詢／檔案傳輸 action。未新增 MCP server。
 
 ## 少提示遮罩 v2
 

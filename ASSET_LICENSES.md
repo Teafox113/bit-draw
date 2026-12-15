@@ -33,3 +33,7 @@ README 展示圖片：`docs/readme/pixel-*.png` 沿用 Wikipe-tan full length �
 | Chelsea the cat | Stefan van der Walt，[scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.chelsea) | CC0；解碼、縮放、縮色、局部遮罩修正及作為合成背景。 |
 
 適用於 qa/fixtures-mask2/、qa/mask-auto-review/、dist/mask-auto-review.html 與 docs/mask-auto-review.jpg。檔案雜湊與原始尺寸見 qa/fixtures-mask2/sources.json。比較頁中動漫與照片合成圖維持 CC BY-SA 3.0；照片獨立結果維持原授權。程式碼仍採 MIT。
+
+## 0.12 格線與色數比較
+
+`docs/readme/grid-v12.png` 和 `docs/readme/colors-v12.png` 收錄 Kasuga 的 Wikipe-tan 臉部、指向前方及全身角色，Stefan van der Walt 的 Chelsea、NASA 太空人與 Rachel Michetti 的咖啡。各圖使用的素材依圖中內容而定。修改包含縮放、縮色、雙圈描邊、重新取樣與並排比較。兩張比較圖以 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 分享。原始檔的署名、來源和個別授權見 [第一組](qa/fixtures-mask2/sources.json)與[第二組](qa/fixtures-v11/sources.json)。線上 BOTANICAL-01 為專案內程式繪製的範例。

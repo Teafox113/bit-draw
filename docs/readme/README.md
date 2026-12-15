@@ -4,6 +4,7 @@
 
 | 檔案 | 來源與用途 |
 |---|---|
+| `grid-v12.png`、`colors-v12.png` | `npm run review:grid` 以工作台核心生成的格距與色數對照。[驗證紀錄](../../qa/GRID-REVIEW.md)與[素材授權](../../ASSET_LICENSES.md)。 |
 | `cover.svg` | 本專案繪製的向量標題與像素格，MIT。不是軟體效果圖。 |
 | `../e-sticker-workbench.jpg` | 實際工作台截圖，展示左右比對、文件分頁、色票與圖層。 |
 | `pixel-natural.png` | 原封複製 `qa/e-review/anime-180x180-24-E.png`，自然取樣 35、median 縮色。 |

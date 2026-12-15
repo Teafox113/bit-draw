@@ -1,29 +1,36 @@
-<p align="center">
-  <img src="docs/readme/cover.svg" alt="BIT DRAW — 在本機重建與編輯像素圖，支援人與程式代理操作" width="100%">
-</p>
+# BIT DRAW
 
-<p align="center">
-  <strong>把照片、插畫與 AI 圖片，整理成可以繼續編輯的像素素材。</strong><br>
-  本機處理 · 每格單色 · 自訂色盤 · 圖層 · JSON 指令
-</p>
+**[線上試用 · Try it in your browser](https://teafox113.github.io/bit-draw/)**　·　[本機安裝](#quick-start)　·　[實圖驗證](qa/GRID-REVIEW.md)　·　[Codex / Claude](#agents)　·　[MIT](LICENSE)
 
-<p align="center">
-  <a href="#quick-start">快速開始</a> ·
-  <a href="#features">已有功能</a> ·
-  <a href="#examples">實際效果</a> ·
-  <a href="#agents">代理操作</a> ·
-  <a href="#roadmap">開發方向</a>
-</p>
+Recover integer pixel grids, preserve native sprites and export palette-limited PNGs. Try the browser demo without uploading an image, or run the full editor locally and control it with JSON.
 
----
+**把放大的像素圖還原到原生尺寸，也能把照片或插畫做成指定大小的貼圖。** 0.12 會檢查合成後的色數，連雙圈描邊一起算。試用版免安裝，拖入圖片就能比對、下載 PNG 或複製指令。
 
-BIT DRAW 是一個本機像素繪圖工作台。你可以從空白畫布開始畫，也可以匯入圖片、校準格線、指定輸出尺寸，再重建像素與調整配色。介面與 JSON 指令共用繪圖核心，Codex／Claude 等本機代理可以直接操作同一份文件。
+### 同一張 96 × 74 圖，放大後能還原嗎？
 
-**目前為 0.11 開發版。** 核心編輯與指令流程已可使用；自動去背、五官保留與相連背景修正仍在改善。它能產生每格單色的像素圖，但不保證任意圖片一鍵變成手繪成品。
+**左欄為原生參考圖，中欄為舊版預設的 48 × 37，右欄為新版自動還原的 96 × 74。** 後兩欄使用同一份 4 倍放大輸入。看第一列的眼睛和第二列的手指，就能看出多縮一次的差異。
 
-![BIT DRAW 工作台：左側原圖參考、右側像素成品，右欄為色盤與圖層](docs/e-sticker-workbench.jpg)
+![原生參考圖、舊版預設與新版格線辨識對照](docs/readme/grid-v12.png)
 
-*實際工作台截圖：多文件分頁、左右比對、色票與圖層。範例為 96 × 74 px 的動漫素材及雙層輪廓；畫面放大供檢視，不代表原生輸出尺寸。圖片署名見文末。*
+[查看六張原圖、修正前後與驗收數字](qa/GRID-REVIEW.md) · [圖片授權與署名](ASSET_LICENSES.md)
+
+| 想做的事 | 開始方式 |
+|---|---|
+| 還原像素格 | [開啟試用版](https://teafox113.github.io/bit-draw/)，先看內建的 384 × 384 紋理示例如何回到 48 × 48，再拖入自己的 PNG |
+| 製作小圖示 | 切到「指定尺寸」，選寬高、總色數和雙圈輪廓。原圖與結果可並排查看 |
+| 修頭髮、換配色、保留圖層 | [啟動完整工作台](#quick-start)，使用局部遮罩、區域配色、圖層、備份與專案檔 |
+| 讓代理批次處理 | [使用本機 CLI](#agents)，預演後確認版本，再驗收並寫出 PNG |
+
+試用版只在瀏覽器內處理圖片。完整工作台另有本機代理連線與選配去背模型。辨識適用規則整數格，遇到不完整格或證據不足會請你確認，照片請指定尺寸。
+
+<details>
+<summary>查看完整編輯器</summary>
+
+![BIT DRAW 原圖與像素成品並排，右側有色盤與圖層](docs/e-sticker-workbench.jpg)
+
+工作台舊版截圖，示例為 96 × 74 的雙圈貼圖。
+
+</details>
 
 ## 為什麼做 BIT DRAW
 
@@ -48,7 +55,7 @@ BIT DRAW 想把這段工作做完整：**匯入 → 校準或縮小 → 每格�
 | 區域配色 | 命名皮膚、頭髮、衣服、陰影等區域；修改遮罩、指定區域色盤、保存分類配色規則 |
 | 局部遮罩修正 | 保留／刪除提示點、預演與復原；v2 可由少量背景點補出候選提示 |
 | 保存與復原 | PNG 輸出、壓縮 `.bitdraw.json` 專案、自動備份與中斷後復原 |
-| 代理操作 | 47 個版本化繪圖指令、共用 Schema、批次操作、版本檢查、預演及參數化流程 |
+| 代理操作 | 48 個版本化繪圖指令、共用 Schema、批次操作、版本檢查、預演及參數化流程 |
 
 > 常用尺寸：**370 × 320、240 × 240、96 × 74、180 × 180 px**，也可自訂至 1024 × 1024。輸出寬高決定真正的像素數；PNG 的整數放大倍率只改變呈現尺寸。
 
@@ -61,16 +68,16 @@ BIT DRAW 想把這段工作做完整：**匯入 → 校準或縮小 → 每格�
 ```sh
 git clone https://github.com/Teafox113/bit-draw.git
 cd bit-draw
-npm ci --ignore-scripts
-npm run setup:models
-npm start
+node server.mjs
 ```
 
 開啟 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)。介面直接載入 `dist/`，不需額外建置；完成首次安裝後，Windows 也可雙擊 `Start BIT DRAW.cmd` 啟動。
 
-需要動漫去背時，再安裝動漫模型：
+格線、縮色、驗收、繪圖及本機指令都可以直接使用。只有需要模型去背時才執行下列安裝，最後一行為動漫模型選配。
 
 ```sh
+npm ci --ignore-scripts
+npm run setup:models
 npm run setup:anime
 ```
 
@@ -133,24 +140,28 @@ npm run setup:anime
 
 ## 給 Codex／Claude 使用
 
-代理操作是本專案的主要用途之一。繪圖指令直接呼叫與介面相同的核心，不必逐格模擬滑鼠；**目前提供本機 CLI 與活頁橋接，尚未提供 MCP server**。
+工作台與代理使用同一個繪圖核心。用內建範例試做一張 96 × 74、最多 24 色的雙圈貼圖，只需這份 [工作設定](qa/sticker-job.json)。
 
-開啟工作台後，先讀取連線與文件，再取得需要的指令規格：
+```json
+{"op":"asset.repair","width":96,"height":74,"maxColors":24,"margin":1,"sticker":true}
+```
+
+先執行 `node agent.mjs sessions`，用回傳的連線 ID 執行 `node agent.mjs SESSION list`。以下的 `DOC` 和 `REV` 代表選定的文件 ID 和版本。
 
 ```sh
-node agent.mjs sessions
-node agent.mjs SESSION list
-node agent.mjs SESSION inspect DOC
-node agent.mjs schema
-node agent.mjs schema mask.refine 2
+node agent.mjs SESSION grid DOC
+node agent.mjs SESSION repair DOC REV qa/sticker-job.json
 ```
 
-`SESSION`、`DOC` 必須換成實際回傳的 ID。修改指定 `documentId` 與 `expectedRevision`，先預演，再提交；版本衝突時重新讀取狀態。
+確認預演結果後，用同一版本提交。將 `NEW_REV` 換成提交回覆中的版本。只有通過 [驗收條件](qa/sticker-goal.json) 才會寫入 PNG。
 
-```text
-匯入 → 讀取文件摘要 → 查看原圖／局部預覽
-     → 執行流程預演 → 核對差異 → 提交 → 保存專案／匯出 PNG
+```sh
+node agent.mjs SESSION repair DOC REV qa/sticker-job.json --commit
+node agent.mjs SESSION deliver DOC NEW_REV qa/sticker-goal.json sticker.png
+node agent.mjs SESSION save DOC sticker.bitdraw.json
 ```
+
+要保留原生尺寸，省略工作設定檔即可。自動重建會從不可變原圖重新取樣，替換單層編輯內容。已有多個圖層時可直接 `audit` 或 `deliver`。觀看外觀請打開 PNG，程式驗收只涵蓋尺寸、色數、透明度、留白、非空與編碼一致性。詳見[指令文件](docs/COMMANDS.md)。
 
 | 可重用流程 | 用途 |
 |---|---|
@@ -193,12 +204,14 @@ node agent.mjs schema mask.refine 2
 
 ```sh
 npm test
+npm run review:grid
+npm run build:trial
 npm run test:images
 ```
 
 `npm test` 不需要模型，包含本機 HTTP 測試；`test:images` 需要先備妥通用與動漫模型，使用倉庫內的授權圖片產生比較結果。
 
-最近一輪少提示修正驗證為 **133 項測試通過**，並核對介面、離線 CLI 與儲存流程的輸出一致；這是 [2026-12-01 的驗證紀錄](qa/MASK-AUTO-REVIEW.md)，不是即時 CI 狀態。
+0.12 的格線與成品驗證可用 `npm run review:grid` 重跑，詳見[實測紀錄](qa/GRID-REVIEW.md)。`npm run build:trial` 將線上試用所需的靜態檔案輸出到 `.trial-site/`。
 
 <details>
 <summary>重新產生比較頁</summary>
@@ -225,6 +238,6 @@ npm run review:mask-auto
 
 BIT DRAW 原創程式碼採 [MIT](LICENSE)，可修改、散布及商用，請保留授權聲明。第三方套件與模型維持各自授權，見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-本頁動漫範例使用 Kasuga 的 [Wikipe-tan full length](https://commons.wikimedia.org/wiki/File:Wikipe-tan_full_length.png) 與 [Wikipe-tan do not](https://commons.wikimedia.org/wiki/File:Wikipe-tan_do_not.png)，採 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。本專案做了裁切、像素化、縮色、背景合成、遮罩修正與描邊；衍生圖維持同一授權，**不改授權為 MIT**。背景使用 NASA Eileen Collins 公有領域人像。
+本頁動漫範例使用 Kasuga 的 [Wikipe-tan face](https://commons.wikimedia.org/wiki/File:Wikipe-tan_face.png)、[Wikipe-tan full length](https://commons.wikimedia.org/wiki/File:Wikipe-tan_full_length.png) 與 [Wikipe-tan do not](https://commons.wikimedia.org/wiki/File:Wikipe-tan_do_not.png)，採 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。本專案做了裁切、像素化、縮色、背景合成、遮罩修正與描邊；衍生圖維持同一授權，**不改授權為 MIT**。背景使用 NASA Eileen Collins 公有領域人像。貓咪照片為 Stefan van der Walt 的 Chelsea（CC0）。
 
 完整來源、修改方式及截圖適用範圍見 [ASSET_LICENSES.md](ASSET_LICENSES.md)；README 圖片對照見 [圖片清單](docs/readme/README.md)。圖片作者與 NASA 並未為本專案背書。

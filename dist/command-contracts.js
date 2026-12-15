@@ -27,6 +27,7 @@ const registry={};function add(op,properties={},required=[],coordinateSpace='non
 add('mask.refine',{space:{const:'output'},layerId:id,region:rectangleSchema,hints:maskHintsSchema,uncertainty:{...num(0,.9),default:.08},edgeWeight:{...num(0,20),default:3},maxRemoveFraction:{...num(0,1),default:.35}},['space','layerId','region','hints'],'output');
 export const MASK_REFINE_SCHEMA=registry['mask.refine'];
 export const MASK_REFINE_V2_SCHEMA={...structuredClone(MASK_REFINE_SCHEMA),title:'BIT DRAW mask.refine v2',required:['op','version','space','layerId','region'],properties:{...MASK_REFINE_SCHEMA.properties,version:{const:2},hints:partialMaskHintsSchema,autoHints:{...bool,default:true},edgeGuard:{...num(0,.3),default:.015}}};
+add('asset.repair',{width:pixel.width,height:pixel.height,preset:pixel.preset,maxColors:pixel.colors,margin:pixel.padding,sticker:bool},[],'mixed');
 add('image.cleanIslands',{maxArea:int(1,64),keepDistance:int(0,16),protect},[],'output');
 add('outline.sticker',{innerWidth:int(1,4),outerWidth:int(1,4),allowClipping:bool,exteriorOnly:bool,color,lightColor:color,geometry:en('diamond','square')});
 add('image.autoFocus',focus,[],'source');add('detail.protect',{regions:protect},['regions'],'output');add('image.finish',finish,[],'output');

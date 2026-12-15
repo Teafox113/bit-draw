@@ -29,6 +29,7 @@ export class Workspace {
     const d=this.get(id),e=d.engine;if(expectedRevision!==undefined&&expectedRevision!==d.revision)throw Error(`版本衝突：預期 ${expectedRevision}，目前 ${d.revision}，請重新讀取`);
     if(!Array.isArray(commands)||!commands.length||commands.length>1000)throw Error('需提供 1–1000 筆指令');
     if(commands.length>1&&commands.some(c=>['undo','redo'].includes(c?.op)))throw Error('復原／重做需單獨執行');
+    if(commands.slice(0,-1).some(c=>c?.op==='asset.repair'))throw Error('成品驗收需放在批次最後');
     const snapshot=e.snapshot(),history=e.history.slice(),future=e.future.slice(),before={width:e.project.width,height:e.project.height,pixels:composite(e.project)};
     try{
       for(const c of commands)e.dispatch(c);
@@ -39,6 +40,7 @@ export class Workspace {
       if(commands.some(c=>c.removeBackground))summary.subject=compactGrid(e.project.grid).output?.matte;
       if(commands.some(c=>c.op==='image.finish'||c.finish))summary.finish=e.project.metadata?.extensions?.lastFinish;
       if(commands.some(c=>c.op==='image.autoFocus'||c.autoProtect||c.finish?.autoProtect))summary.focus=e.project.metadata?.extensions?.autoFocus;
+      if(commands.at(-1).op==='asset.repair')summary.asset=e.assetResult;
       if(commands.some(c=>c.op==='mask.refine'))summary.mask=e.project.metadata?.extensions?.lastMaskRefine;
       if(commands.some(c=>c.op==='image.cleanIslands'))summary.islands=e.project.metadata?.extensions?.lastIslandCleanup;
       if(commands.some(c=>c.op==='outline.sticker'))summary.sticker=e.project.metadata?.extensions?.lastSticker;
@@ -48,4 +50,4 @@ export class Workspace {
     }catch(error){e.restore(snapshot);e.history=history;e.future=future;throw error;}
   }
 }
-export const capabilities=()=>({version:'0.11.0',protocol:1,actions:['command.schema','document.maskPreview','document.focusPreview','document.focus','document.segmentPlan','document.labelAtlas','rule.list','rule.get','rule.save','rule.run','rule.delete','document.labels','document.labelPreview','document.rules.capture','document.pixelPlan','document.sourcePreview','backup.list','backup.flush','backup.restore','backup.delete','recipe.list','recipe.get','recipe.save','recipe.run','recipe.delete','document.regions','document.regionPreview','capabilities','documents.list','document.inspect','document.readRegion','document.palette','document.apply','document.create','document.import','document.activate','document.view','document.open','document.save','document.export','document.markSaved'],commands:COMMANDS,limits:{documents:8,layers:16,width:1024,height:1024,readRegionPixels:4096,batch:1000,namedRegions:128,ruleCategories:32,categoryColors:64,polygonVertices:64},apply:{required:['documentId','expectedRevision','commands'],optional:['dryRun']},transport:'authenticated loopback HTTP / live browser bridge / file CLI'});
+export const capabilities=()=>({version:'0.12.0',protocol:1,actions:['document.audit','document.deliver','document.grid','command.schema','document.maskPreview','document.focusPreview','document.focus','document.segmentPlan','document.labelAtlas','rule.list','rule.get','rule.save','rule.run','rule.delete','document.labels','document.labelPreview','document.rules.capture','document.pixelPlan','document.sourcePreview','backup.list','backup.flush','backup.restore','backup.delete','recipe.list','recipe.get','recipe.save','recipe.run','recipe.delete','document.regions','document.regionPreview','capabilities','documents.list','document.inspect','document.readRegion','document.palette','document.apply','document.create','document.import','document.activate','document.view','document.open','document.save','document.export','document.markSaved'],commands:COMMANDS,limits:{documents:8,layers:16,width:1024,height:1024,readRegionPixels:4096,batch:1000,namedRegions:128,ruleCategories:32,categoryColors:64,polygonVertices:64},apply:{required:['documentId','expectedRevision','commands'],optional:['dryRun']},transport:'authenticated loopback HTTP / live browser bridge / file CLI'});

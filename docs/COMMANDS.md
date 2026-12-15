@@ -17,6 +17,26 @@ node agent.mjs SESSION source DOC source-preview.png
 
 `SESSION`、`DOC` 與 revision 必須使用實際回傳值。每個瀏覽器分頁各自連線，頁面內可有多份文件。`inspect` 只回傳尺寸、圖層、色盤、版本等摘要，不回傳原圖、模型或完整遮罩。
 
+## 0.12　辨識、預演、驗收與交付
+
+```sh
+node agent.mjs SESSION grid DOC
+node agent.mjs SESSION repair DOC REV qa/sticker-job.json
+node agent.mjs SESSION repair DOC REV qa/sticker-job.json --commit
+node agent.mjs SESSION audit DOC qa/sticker-goal.json
+node agent.mjs SESSION deliver DOC NEW_REV qa/sticker-goal.json output.png
+```
+
+先用 sessions、list 確認實際連線與文件。第二行預演，核對後才執行第三行。交付時 NEW_REV 使用提交回傳的 revision。只想輸出時可省略 audit，deliver 已驗收同一份 PNG。CLI 只列路徑和摘要。驗收失敗不寫檔，請勿拿舊的同名檔當新結果。
+
+- **document.grid** 只分析原圖。mode 為 native、grid 或 review。cell 和 offset 是兩軸格距與起點，size 是候選寬高。score 是邊界集中程度，並非成功機率。只採用兩軸各至少四條有效邊界的整數格距，單軸最大 256。沒有規則格線而且在畫布上限內、可見色至多 256、透明度二值的圖片會保留 1 倍。部分裁斷不會自動切除。大型或有漸層的影像可能需指定輸出尺寸。
+- **asset.repair** 使用 document.apply 的既有 dryRun、expectedRevision 與復原機制。省略檔案時 CLI 使用 `{"op":"asset.repair","version":1}`，保留原生尺寸或按偵測格距重建。review 時拒絕自動套用。提供 maxColors 才會限制自動模式色數。不要把修改過的單層當成原圖，這個指令會取代現有編輯內容。只允許單一可見、未鎖、不透明度 100% 的圖層，指令須置於批次最後。
+- **指定尺寸** 同時提供 width、height（1–1024）。等比例放入，預設 illustration、24 色，可選 photo 或 ai-pixel。maxColors 為 2–64，sticker 為 true 時至少 4 色。margin 代表合成後最小透明留白。雙圈固定內 1 外 2，取樣時預留 3 格加 margin。自動格距模式不改畫布來塞入輪廓，留白不夠會拒絕。只在合成超色時從原圖重新計算一次，主體上限減 2，若仍失敗就整批復原。asset.fixes 只列出採取的修正。
+- **document.audit** 讀現有圖層的合成結果，不依賴上次的報告。goal 接受成對的 width、height，另可設 maxColors、margin、binary（預設 true）。空白、尺寸、可見 RGB 色數、半透明、外留白與 PNG 回讀差異會依序列為 empty、size、colors、alpha、margin、png-diff。結果看 pass，查詢本身完成不代表驗收通過。binary 設為 false 可允許半透明，但若瀏覽器編碼改變可見 RGB，回讀檢查仍會失敗。
+- **document.deliver** 需要 documentId、expectedRevision，接受同一份 goal。僅通過時回傳 1 倍完整 PNG 和 audit，CLI 直接落檔。無法判斷五官、意圖或語意去背是否正確。用一般 export 可查看未通過的圖。指定局部或放大仍用 document.export。
+
+[範例指令](../qa/sticker-job.json)與[驗收條件](../qa/sticker-goal.json)可分別保存重用。線上試用版的「複製代理指令」會產生單筆 JSON，可存為本機 repair 的工作設定。瀏覽器試用版沒有連線到本機工作台。
+
 ## 一批完成像素化
 
 將下列內容寫成 `request.json`，替換文件 ID 及版本：
@@ -155,7 +175,7 @@ node cli.mjs input.bitdraw.json examples/layers-commands.json output.bitdraw.jso
 
 ## 提示式遮罩修正與共用規格
 
-`node agent.mjs schema mask.refine` 不需服務連線；活頁可送 `{"action":"command.schema","op":"mask.refine"}`。兩者與核心驗證引用同一份 JSON Schema（Draft 2020-12）。目前 47 個繪圖 op 均已遷移；省略 version 的舊指令以 v1 驗證，mask.refine 必須明確指定 1 或 2。本版尚無 MCP server。
+`node agent.mjs schema mask.refine` 不需服務連線；活頁可送 `{"action":"command.schema","op":"mask.refine"}`。兩者與核心驗證引用同一份 JSON Schema（Draft 2020-12）。目前 48 個繪圖 op 均已遷移；省略 version 的舊指令以 v1 驗證，mask.refine 必須明確指定 1 或 2。本版尚無 MCP server。
 
 以下為實圖 180 × 180 案例，其他圖片需重新定位：
 
@@ -178,7 +198,7 @@ node cli.mjs input.bitdraw.json examples/layers-commands.json output.bitdraw.jso
 
 ## 共用規格與舊指令轉換
 
-47 個繪圖 op 均使用 dist/command-contracts.js；capabilities 清單與核心驗證共用來源。每份 Schema 標明 version、欄位型別、界限與座標用途（output/source/mixed/none）。這些是欄位規格；文件狀態、圖層 ID、遮罩、座標是否超出目前畫布等，仍需執行核心的動態檢查。
+48 個繪圖 op 均使用 dist/command-contracts.js；capabilities 清單與核心驗證共用來源。每份 Schema 標明 version、欄位型別、界限與座標用途（output/source/mixed/none）。這些是欄位規格；文件狀態、圖層 ID、遮罩、座標是否超出目前畫布等，仍需執行核心的動態檢查。
 
 ```sh
 node agent.mjs schema

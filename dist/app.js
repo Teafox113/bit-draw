@@ -1,3 +1,7 @@
+import {gridText,initAssetPanel} from './asset-panel.js';
+import {botanical} from './botanical.js';
+import {detectGrid,gridSettings} from './grid-detect.js';
+import {verifyPng} from './verify-png.js';
 import {commandSchema} from './command-contracts.js';
 import { Engine, makeProject, activePixels, composite, validateGrid, toHex, parseColor, MAX_SOURCE_PIXELS } from './core.js';
 import {samplingLayout} from './sampling.js';
@@ -25,7 +29,7 @@ function message(text, error = false) {
 }
 function attempt(fn) { try { return fn(); } catch (error) { message(error.message, true); } }
 function readGrid() { const g=Object.fromEntries(gridKeys.map(k => [k, k === 'method' ? $(k).value : Number($(k).value)]));return {...g,output:engine?.project.grid.output&&gridKeys.every(k=>g[k]===engine.project.grid[k])?engine.project.grid.output:null}; }
-function syncGrid() { for (const key of gridKeys) $(key).value = engine.project.grid[key]; $('finishProtect').value=JSON.stringify(engine.project.metadata?.extensions?.detailProtection?.regions??[]);$('finishResult').textContent='畫布狀態已更新，請重新預演。';$('pixelQuickResult').textContent=`目前原生 ${engine.project.width} × ${engine.project.height} px`; }
+function syncGrid() { resetAsset(); for (const key of gridKeys) $(key).value = engine.project.grid[key]; $('finishProtect').value=JSON.stringify(engine.project.metadata?.extensions?.detailProtection?.regions??[]);$('finishResult').textContent='畫布狀態已更新，請重新預演。';$('pixelQuickResult').textContent=`目前原生 ${engine.project.width} × ${engine.project.height} px`; }
 function setSourceBitmap() {
   const s = engine.project.source;
   sourceBitmap = document.createElement('canvas'); sourceBitmap.width = s.width; sourceBitmap.height = s.height;
@@ -203,8 +207,14 @@ async function importImage(file) {
     const ctx = canvas.getContext('2d'); ctx.drawImage(bitmap, 0, 0);
     const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
     const project = makeProject({ width: data.width, height: data.height, pixels: data.data }, file.name.replace(/\.[^.]+$/, ''),{compactSource:true});
+    const detected=detectGrid(project.source);
+    if(detected.mode!=='review')project.grid=gridSettings(detected);
+    else if(Math.max(data.width,data.height)<=256) {
+      // Even if a small sprite has many colors or soft alpha, don't shrink its preview.
+      project.grid.cellWidth=project.grid.cellHeight=1;
+    }
     const job=await tasks.run('apply',project,{documentId:'import',revision:0,commands:[{op:'rebuild'}]});tasks.forget(project.source);
-    replaceProject({...job.result.project,source:project.source}, '圖片已在新分頁匯入。校準格線後按「重建目前圖層」。');dirty=true;documents.get().dirty=true;renderTabs();showPanel('convert');$('compareMode').value='horizontal';updateCompare();
+    replaceProject({...job.result.project,source:project.source}, detected.mode==='review'?'格線不明，目前為暫估預覽，請指定尺寸或手動校準。':gridText(detected));dirty=true;documents.get().dirty=true;renderTabs();showPanel('convert');$('compareMode').value='horizontal';updateCompare();
     return {ok:true,id:documents.activeId};
   } catch (error) { message(error.message, true);return {ok:false,error:error.message}; } finally { bitmap?.close(); fileBusy = false; }
 }
@@ -221,32 +231,7 @@ function exportPNG() {
   out.toBlob(blob => { if (!blob) return message('PNG 匯出失敗', true); download(blob, `${safeName()}-${scale}x.png`); message(`已匯出 ${out.width} × ${out.height} PNG，不含格線或選框。`); }, 'image/png');
 }
 function demoProject() {
-  const tile = document.createElement('canvas'); tile.width = tile.height = 48; const ctx = tile.getContext('2d');
-  const rect = (color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
-  // Original procedural test artwork: a tiny botanical exploration robot.
-  rect('#162c2e', 12, 39, 24, 3); rect('#274342', 8, 41, 33, 2);
-  rect('#152b2b', 15, 31, 6, 9); rect('#152b2b', 27, 31, 6, 9);
-  rect('#739e78', 16, 32, 4, 6); rect('#95bb8b', 28, 32, 4, 6);
-  rect('#d8e8af', 13, 38, 8, 3); rect('#d8e8af', 27, 38, 8, 3);
-  rect('#173936', 10, 22, 28, 10); rect('#173936', 7, 24, 4, 8); rect('#173936', 37, 24, 4, 8);
-  rect('#92b78b', 8, 25, 3, 5); rect('#cfde9b', 37, 25, 3, 5);
-  rect('#1c4540', 14, 23, 20, 12); rect('#487866', 15, 24, 18, 9); rect('#66957a', 17, 25, 14, 7);
-  rect('#e2dca0', 20, 26, 8, 5); rect('#ca995f', 22, 27, 4, 3);
-  rect('#152e30', 12, 10, 24, 15); rect('#152e30', 10, 13, 28, 10);
-  rect('#78997a', 13, 11, 22, 13); rect('#d4e4b3', 14, 11, 20, 3); rect('#a9c69c', 11, 14, 26, 8);
-  rect('#4a7969', 12, 21, 24, 3); rect('#172f34', 15, 15, 18, 7); rect('#26535a', 16, 16, 16, 5);
-  rect('#79d2c6', 18, 17, 3, 3); rect('#d9f7cc', 19, 17, 2, 1); rect('#79d2c6', 27, 17, 3, 3); rect('#d9f7cc', 28, 17, 2, 1);
-  rect('#345f54', 22, 8, 4, 3); rect('#6b9d57', 23, 4, 2, 5);
-  rect('#3e704a', 17, 3, 6, 3); rect('#a2cb68', 18, 3, 4, 2); rect('#42754b', 25, 1, 6, 4); rect('#c7de80', 26, 1, 4, 2);
-  rect('#d6c67c', 5, 13, 2, 2); rect('#d6c67c', 40, 8, 2, 2); rect('#87bda4', 4, 36, 2, 2); rect('#87bda4', 40, 32, 2, 2);
-  const large = document.createElement('canvas'); large.width = large.height = 384; const lc = large.getContext('2d'); lc.imageSmoothingEnabled = false; lc.drawImage(tile, 0, 0, 384, 384);
-  const image = lc.getImageData(0, 0, 384, 384); let seed = 137;
-  for (let i = 0; i < image.data.length; i += 4) if (image.data[i + 3]) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const noise = (seed % 19) - 9;
-    for (let c = 0; c < 3; c++) image.data[i + c] = Math.max(0, Math.min(255, image.data[i + c] + noise));
-  }
-  const e = new Engine(makeProject({ width: 384, height: 384, pixels: image.data }, 'BOTANICAL-01 · 紋理示例'));
+  const e = new Engine(makeProject(botanical(), 'BOTANICAL-01 · 紋理示例'));
   e.dispatch({ op: 'rebuild', grid: { cellWidth: 8, cellHeight: 8 } }); e.dispatch({ op: 'palette.reduce', count: 16 });
   return e.project;
 }
@@ -458,6 +443,26 @@ async function agentRequest(request){
     if(v.compareMode!==undefined&&!['horizontal','vertical','overlay','off'].includes(v.compareMode))throw Error('比對模式無效');if(v.overlayOpacity!==undefined&&(!Number.isInteger(v.overlayOpacity)||v.overlayOpacity<0||v.overlayOpacity>100))throw Error('透明度需為 0–100');if(v.syncViews!==undefined&&typeof v.syncViews!=='boolean')throw Error('syncViews 需為布林值');Object.assign(d.view,v);if(d.id===documents.activeId){if(v.compareMode!==undefined)$('compareMode').value=v.compareMode;if(v.overlayOpacity!==undefined)$('overlayOpacity').value=v.overlayOpacity;if(v.syncViews!==undefined)$('syncViews').checked=v.syncViews;updateCompare();}return {ok:true,id:d.id,view:{compareMode:d.view.compareMode,overlayOpacity:Number(d.view.overlayOpacity),syncViews:d.view.syncViews}};
   }
   const pending=d.view.gridValues&&gridKeys.some(k=>String(p.grid[k])!==String(d.view.gridValues[k]));
+  if(request.action==='document.grid')return {id:d.id,revision:d.revision,...detectGrid(p.source)};
+  if(request.action==='document.audit'||request.action==='document.deliver'){
+    const deliver=request.action==='document.deliver';
+    if(deliver&&!Number.isInteger(request.expectedRevision)) throw Error('交付必須指定 expectedRevision');
+    const revision=d.revision;
+    if(request.expectedRevision!==undefined&&request.expectedRevision!==revision)throw Error('版本衝突');
+    const {blob,report}=await verifyPng(p,composite(p),request.goal);
+    let png;
+    if(deliver){
+      if(!report.pass)throw Error('未通過驗收，未匯出 · '+report.issues.join(','));
+      png=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result.split(',')[1]);
+        reader.onerror=()=>reject(Error('PNG 讀取失敗'));
+        reader.readAsDataURL(blob);
+      });
+    }
+    if(documents.get(d.id).revision!==revision) throw Error('驗收期間文件已變動');
+    return deliver?{id:d.id,revision,png,width:p.width,height:p.height,audit:report}:{id:d.id,revision,...report};
+  }
   if(request.action==='document.inspect')return {ok:true,...documents.inspect(d.id),pendingGrid:!!pending,view:{compareMode:d.view.compareMode??'horizontal',overlayOpacity:Number(d.view.overlayOpacity??50)}};
   if(request.action==='document.readRegion')return {ok:true,...documents.readRegion(d.id,request.region,request.layerId)};
   if(request.action==='document.palette')return {ok:true,id:d.id,revision:d.revision,...analyzeSource(p.source,request.count??16)};
@@ -466,8 +471,9 @@ async function agentRequest(request){
     if(request.dryRun!==undefined&&typeof request.dryRun!=='boolean')throw Error('dryRun 必須為布林值');
     if(pending)throw Error('此文件有尚未套用的格線欄位，請先在介面重建或儲存');
     if(request.expectedRevision!==d.revision)throw Error('版本衝突，請重新 inspect');
-    const heavy=Array.isArray(request.commands)&&request.commands.some(c=>['mask.refine','image.cleanIslands','outline.sticker','image.pixelize','image.pipeline','image.finish','image.autoFocus','image.cutout','rebuild'].includes(c?.op))&&!request.commands.some(c=>['undo','redo'].includes(c?.op));let result;
+    const heavy=Array.isArray(request.commands)&&request.commands.some(c=>['asset.repair','mask.refine','image.cleanIslands','outline.sticker','image.pixelize','image.pipeline','image.finish','image.autoFocus','image.cutout','rebuild'].includes(c?.op))&&!request.commands.some(c=>['undo','redo'].includes(c?.op));let result;
     if(heavy){message('背景運算中，可繼續檢視；文件變動將捨棄過期結果。');const revision=d.revision,job=await tasks.run('apply',p,{documentId:d.id,revision,commands:request.commands});captureDocument();if(d.id===documents.activeId&&(stroke||selectStart)||d.view.gridValues&&gridKeys.some(k=>String(d.engine.project.grid[k])!==String(d.view.gridValues[k])))throw Error('背景運算期間筆畫或格線正在變動，結果已捨棄');result=commitTask(documents,d.id,revision,job.result.project,job.result.summary,request.dryRun===true);result.workerMs=job.workerMs;}else result=documents.apply(d.id,request.commands,{expectedRevision:request.expectedRevision,dryRun:request.dryRun===true});
+    if(request.dryRun&&result.asset)message('預演完成，尚未修改文件。');
     if(!request.dryRun){d.view.selection=null;delete d.view.gridValues;if(d.id===documents.activeId){dirty=d.dirty;selection=null;studio?.invalidate();selectedSwatch=-1;syncGrid();renderAll();}else renderTabs();message(`代理已修改 ${d.engine.project.name} · r${d.revision} · ${result.changes.pixels} 個合成像素`);}
     return result;
   }
@@ -491,13 +497,14 @@ $('documentRename').onclick=()=>{$('renameDocumentName').value=engine.project.na
 $('renameDocumentForm').onsubmit=e=>{e.preventDefault();attempt(()=>{execute({op:'project.rename',name:$('renameDocumentName').value});$('renameDocumentDialog').close();});};
 $('discardDocument').onclick=()=>attempt(()=>{const id=closingDocumentId;$('closeDocumentDialog').close();closingDocumentId=null;if(id)closeDocument(id);});
 window.bitdraw = Object.freeze({
-  version: '0.9.0',
+  version: '0.12.0',
   getState: () => structuredClone(engine.project),
   dispatch: command => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands:[command]}),
   batch: commands => agentRequest({action:'document.apply',documentId:documents.activeId,expectedRevision:documents.get().revision,commands}),
   getCapabilities: capabilities,
   request: agentRequest
 });
+const resetAsset=initAssetPanel(documents,agentRequest);
 replaceProject(demoProject(), '已載入紋理示例。可匯入圖片或建立空白畫布。'); selectTool('paint'); setColor('#c7e68c');
 studio = initStudio({project:()=>engine.project,book:activeBook,color:()=>$('paintColor').value,selection:()=>selection,setColor,execute,render:renderResult,message});
 automation=initAutomation({getCanvasSelection:()=>selection,workspace:documents,capture:captureDocument,busy:()=>!!(stroke||selectStart||fileBusy),request:agentRequest,message,restore:(project,view)=>{captureDocument();const d=documents.add(project,{dirty:true});d.view=structuredClone(view??{});activateDocument(d.id);return d.id;}});

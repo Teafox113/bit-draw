@@ -22,3 +22,4 @@ qa/mask-review/
 
 qa/mask-auto-review/
 qa/fixtures-mask2/*.png
+.trial-site/
